@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// LINUX-909, a 909-style rhythm composer. Copyright (C) 2026 cp1975-byte and contributors.
+
 //! Patterns, kits, banks and the step sequencer that plays them.
 
 use crate::synth::*;

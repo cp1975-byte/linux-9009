@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// LINUX-909, a 909-style rhythm composer. Copyright (C) 2026 cp1975-byte and contributors.
+
 //! Sound output for Linux. The system sound library is loaded when the program starts
 //! (PulseAudio / PipeWire first, then ALSA), so nothing extra is needed to build it.
 

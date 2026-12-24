@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// LINUX-909, a 909-style rhythm composer. Copyright (C) 2026 cp1975-byte and contributors.
+
 //! File tools from the original's OPTION menu, adapted to a stand-alone app:
 //! "Drag & Drop Pattern as MIDI / Audio" become exports of the shown variation to files,
 //! "Sub Output" sends chosen instruments to their own audio files, and

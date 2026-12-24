@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// LINUX-909, a 909-style rhythm composer. Copyright (C) 2026 cp1975-byte and contributors.
+
 //! MIDI input through the ALSA sequencer, loaded at start (no build-time dependency).
 //! The app shows up as a MIDI client "LINUX-909" and connects itself to every MIDI device;
 //! devices plugged in later are picked up within two seconds.

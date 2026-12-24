@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// LINUX-909, a 909-style rhythm composer. Copyright (C) 2026 cp1975-byte and contributors.
+
 //! The eleven drum voices. Bass drum, snare, toms, rim shot and clap are modelled like the
 //! analog circuits of the original machine; hi-hats and cymbals imitate its 6-bit sampled
 //! metal sounds (metallic oscillators + noise, filtered and reduced to 6 bits).

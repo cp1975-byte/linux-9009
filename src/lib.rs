@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// LINUX-909, a 909-style rhythm composer. Copyright (C) 2026 cp1975-byte and contributors.
+
 //! LINUX-909 as a VST3 / CLAP instrument plug-in. The stand-alone app (src/main.rs) uses the same
 //! engine, sounds and panel.
 

@@ -72,10 +72,21 @@ You need Rust (stable). The build uses the X11 and OpenGL libraries already inst
 cargo test
 ```
 
-## Licence
+## Open source
 
-LINUX-909 is free software under the GNU General Public License, version 3 or later (see [LICENSE](LICENSE)).
+LINUX-909 is open source: all of its code is free software under the GNU General Public License, version 3 or later
+(see [LICENSE](LICENSE)). You may use it for anything, study and change the code, and share it, changed or not, as
+long as what you share stays under the same licence with its source. Bug reports, ideas and pull requests are
+welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### The hi-hat and cymbal samples
 
 The hi-hat and cymbal samples in `assets/rob-roy-909/` are the free "Roland TR-909 Rhythm Composer Samples" set by
-Rob Roy Recordings (1995). They are included unchanged, together with their `TR909SET.TXT`, and not for profit, under
-the terms in that file. They are not covered by the GPL.
+Rob Roy Recordings (1995). They are not covered by the GPL. They are included unchanged, together with their
+`TR909SET.TXT`, and not for profit, under the terms in that file. The packages also carry the complete set.
+
+To build a version made only of GPL code, leave the samples out. The hi-hats and cymbals are then synthesised:
+
+```sh
+cargo build --release --no-default-features
+```
