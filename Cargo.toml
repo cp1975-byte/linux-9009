@@ -1,6 +1,6 @@
 [package]
 name = "linux9009"
-version = "2.0.1"
+version = "2.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/cp1975-byte/linux-9009"
@@ -18,6 +18,12 @@ crate-type = ["cdylib", "rlib"]
 [[bin]]
 name = "linux9009"
 path = "src/main.rs"
+
+[features]
+# The free Rob Roy Recordings hi-hat and cymbal samples (not GPL, see assets/rob-roy-909/TR909SET.TXT).
+# `cargo build --no-default-features` makes a build of GPL code only, with synthesised hi-hats and cymbals.
+default = ["rob-roy-samples"]
+rob-roy-samples = []
 
 [dependencies]
 nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", features = ["vst3"] }

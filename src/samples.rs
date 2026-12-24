@@ -1,22 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // LINUX-9009, an analogue-style drum machine. Copyright (C) 2026 cp1975-byte and contributors.
 
-//! Optional hi-hat and cymbal recordings that you supply yourself.
+//! The hi-hats and cymbals of the original machine are 6-bit PCM samples in ROM. Here they play from
+//! the free "Rhythm Composer Samples" set by Rob Roy Recordings (1995), built in and kept unchanged
+//! in assets/rob-roy-909 together with its TR909SET.TXT (free to copy and distribute unmodified, not
+//! for profit). Positions 0, 2, 4, 6, 8 and 10 of the DECAY (hats) or TUNE (cymbals) knob were recorded.
 //!
-//! LINUX-9009 ships no recordings: out of the box the hi-hats and cymbals are synthesised (metallic
-//! oscillators through a 6-bit converter, see synth.rs). If you have a set of hi-hat and cymbal
-//! recordings that you are allowed to use, put the WAV files in
-//! `~/.local/share/linux9009/hat-samples/` (or `$XDG_DATA_HOME/linux9009/hat-samples/`), six per sound for
-//! knob positions 0, 20, 40, 60, 80 and 100 %:
-//!
-//! - closed hat `ch-0.wav` … `ch-5.wav` (DECAY)
-//! - open hat `oh-0.wav` … `oh-5.wav` (DECAY)
-//! - crash `crash-0.wav` … `crash-5.wav` (TUNE)
-//! - ride `ride-0.wav` … `ride-5.wav` (TUNE)
-//!
-//! A set with the 1995 "hhcd0 … hhcda / hhod / cshd / rided" file names is read as well, as it
-//! comes (any case, files loose or in subfolders): just unpack it into that folder.
-//! The files are read once, when the first engine starts (never on the audio thread).
+//! You can play other recordings instead: put WAV files in `~/.local/share/linux9009/hat-samples/`
+//! (or `$XDG_DATA_HOME/linux9009/hat-samples/`), six per sound for knob positions 0, 20 … 100 %:
+//! `ch-0.wav` … `ch-5.wav`, `oh-…`, `crash-…`, `ride-…`, or a set with the 1995 file names
+//! (`hhcd0` … `hhcda`, `hhod…`, `cshd…`, `rided…`, any case, loose or in subfolders).
+//! Without the `rob-roy-samples` feature and without such a folder, the hats and cymbals are
+//! synthesised. Everything is read once, when the first engine starts (never on the audio thread).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -122,22 +117,59 @@ fn six(files: &HashMap<String, PathBuf>, name: &str, old: &str, rate: &mut f32) 
 pub fn get() -> &'static Set {
     static SET: OnceLock<Set> = OnceLock::new();
     SET.get_or_init(|| {
-        let mut rate = 44_100.0;
-        match folder().filter(|d| d.is_dir()) {
-            Some(d) => {
-                let f = index(&d);
-                Set {
-                    ch: six(&f, "ch", "hhcd", &mut rate),
-                    oh: six(&f, "oh", "hhod", &mut rate),
-                    cc: six(&f, "crash", "cshd", &mut rate),
-                    rc: six(&f, "ride", "rided", &mut rate),
-                    rate,
-                }
-            }
-            None => {
-                let none = || vec![Vec::new(); 6];
-                Set { ch: none(), oh: none(), cc: none(), rc: none(), rate }
+        let mut set = built_in();
+        // your own recordings replace the built-in ones, sound by sound
+        if let Some(d) = folder().filter(|d| d.is_dir()) {
+            let f = index(&d);
+            let mut rate = set.rate;
+            let mine = [six(&f, "ch", "hhcd", &mut rate), six(&f, "oh", "hhod", &mut rate), six(&f, "crash", "cshd", &mut rate), six(&f, "ride", "rided", &mut rate)];
+            if mine.iter().any(|v| !v[0].is_empty()) {
+                let [ch, oh, cc, rc] = mine;
+                let pick = |m: Vec<Vec<f32>>, b: Vec<Vec<f32>>| if m[0].is_empty() { b } else { m };
+                set = Set { ch: pick(ch, set.ch), oh: pick(oh, set.oh), cc: pick(cc, set.cc), rc: pick(rc, set.rc), rate };
             }
         }
+        set
     })
+}
+
+#[cfg(feature = "rob-roy-samples")]
+macro_rules! six_in {
+    ($p:literal) => {
+        [
+            include_bytes!(concat!("../assets/rob-roy-909/", $p, "0.WAV")).as_slice(),
+            include_bytes!(concat!("../assets/rob-roy-909/", $p, "2.WAV")).as_slice(),
+            include_bytes!(concat!("../assets/rob-roy-909/", $p, "4.WAV")).as_slice(),
+            include_bytes!(concat!("../assets/rob-roy-909/", $p, "6.WAV")).as_slice(),
+            include_bytes!(concat!("../assets/rob-roy-909/", $p, "8.WAV")).as_slice(),
+            include_bytes!(concat!("../assets/rob-roy-909/", $p, "A.WAV")).as_slice(),
+        ]
+    };
+}
+
+/// The built-in Rob Roy set (the `rob-roy-samples` feature, on by default).
+#[cfg(feature = "rob-roy-samples")]
+fn built_in() -> Set {
+    let mut rate = 44_100.0;
+    let mut load = |files: [&[u8]; 6]| {
+        files
+            .iter()
+            .map(|f| match parse_wav(f) {
+                Some((x, r)) => {
+                    rate = r;
+                    x
+                }
+                None => Vec::new(),
+            })
+            .collect::<Vec<_>>()
+    };
+    let (ch, oh, cc, rc) = (load(six_in!("HHCD")), load(six_in!("HHOD")), load(six_in!("CSHD")), load(six_in!("RIDED")));
+    Set { ch, oh, cc, rc, rate }
+}
+
+/// A build of GPL code only: no recordings, the hats and cymbals are synthesised.
+#[cfg(not(feature = "rob-roy-samples"))]
+fn built_in() -> Set {
+    let none = || vec![Vec::new(); 6];
+    Set { ch: none(), oh: none(), cc: none(), rc: none(), rate: 44_100.0 }
 }

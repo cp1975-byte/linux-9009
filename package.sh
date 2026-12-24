@@ -29,11 +29,17 @@ install -m 644 packaging/linux9009.desktop "$ROOT/usr/share/applications/linux90
 install -m 644 packaging/linux9009.png "$ROOT/usr/share/icons/hicolor/256x256/apps/linux9009.png"
 install -m 644 README.md "$ROOT/usr/share/doc/$NAME/README.md"
 install -m 644 LICENSE "$ROOT/usr/share/doc/$NAME/LICENSE"
+# the complete, unchanged sample set the hi-hats and cymbals come from (its terms ask for the whole set)
+mkdir -p "$ROOT/usr/share/$NAME"
+cp -r assets/rob-roy-909 "$ROOT/usr/share/$NAME/rob-roy-909"
+find "$ROOT/usr/share/$NAME" -type f -exec chmod 644 {} +; find "$ROOT/usr/share/$NAME" -type d -exec chmod 755 {} +
 cat > "$ROOT/usr/share/doc/$NAME/copyright" <<EOF
 LINUX-9009, copyright (C) 2026 cp1975-byte
 Source: https://github.com/cp1975-byte/linux-9009
 License: GPL-3.0-or-later. The full text is in LICENSE, next to this file.
-Contains no audio recordings: every sound is synthesised.
+The hi-hat and cymbal samples built into the program are the free "Rhythm Composer Samples" set by
+Rob Roy Recordings (1995), included unchanged and not for profit, under the terms in
+/usr/share/linux9009/rob-roy-909/TR909SET.TXT, together with the complete set. They are not covered by the GPL.
 EOF
 chmod 644 "$ROOT/usr/share/doc/$NAME/copyright"
 SIZE_KB=$(du -sk "$ROOT/usr" | cut -f1)
@@ -58,7 +64,7 @@ Priority: optional
 Homepage: https://github.com/cp1975-byte/linux-9009
 Description: $SUMMARY
  LINUX-9009 is an analogue-style drum machine:
- 11 synthesised voices, the analogue ones simulated part by part, a step
+ 11 voices (the analogue ones simulated part by part, sampled hats and cymbals), a step
  sequencer with variations A-H, flam, sub steps, shuffle, accent,
  per-instrument outputs, MIDI learn, MIDI/WAV export and a bank of classic
  dance-music grooves.
@@ -106,6 +112,7 @@ cp -a $R/root/usr %{buildroot}/
 /usr/share/applications/linux9009.desktop
 /usr/share/icons/hicolor/256x256/apps/linux9009.png
 /usr/share/doc/$NAME
+/usr/share/$NAME
 EOF
     "$RPMBUILD" --quiet --define "_topdir $R" --define "_rpmdir $R/RPMS" -bb "$R/SPECS/$NAME.spec"
     cp "$R"/RPMS/x86_64/*.rpm "$OUT/${NAME}-${VERSION}-1.x86_64.rpm"
@@ -125,6 +132,7 @@ install -m 755 "$SO" "$T/LINUX-9009.clap"
 install -m 755 "$APP" "$T/linux9009"
 install -m 755 packaging/install.sh "$T/install.sh"
 install -m 644 packaging/linux9009.desktop packaging/linux9009.png README.md LICENSE "$T/"
+cp -r assets/rob-roy-909 "$T/rob-roy-909"; find "$T/rob-roy-909" -type f -exec chmod 644 {} +
 tar -C "$WORK" --owner=0 --group=0 -czf "$OUT/LINUX-9009-$VERSION-linux-x86_64.tar.gz" "$(basename "$T")"
 
 (cd "$OUT" && sha256sum * > SHA256SUMS)

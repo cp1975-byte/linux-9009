@@ -6,9 +6,10 @@ The step sequencer has variations A–H, accent, weak beats, flam, sub steps, a 
 shuffle and four scales. There are also per-instrument sub outputs, MIDI in and MIDI learn, MIDI/WAV export,
 and 128 patterns and 128 kits per bank. It comes with **CLASSICS**, a bank of well-known dance-music grooves.
 
-Every sound is synthesised: the analogue voices are simulated part by part (capacitors, oscillators, transistor
-VCAs, resonators), and the hi-hats and cymbals come from metallic oscillators through a 6-bit converter. The
-packages contain no audio recordings, and no code, graphics or presets from any manufacturer.
+The analogue voices are simulated part by part (capacitors, oscillators, transistor VCAs, resonators). The
+hi-hats and cymbals play the free 1995 sample set by Rob Roy Recordings, which is built in, so the downloaded app
+and plug-in have every sound (see "The hi-hat and cymbal samples" below). There is no code, graphics or presets
+from any manufacturer.
 
 LINUX-9009 was called LINUX-909 until version 1.4. It is independent software, not affiliated with, authorised or
 endorsed by Roland Corporation.
@@ -22,6 +23,13 @@ endorsed by Roland Corporation.
 </details>
 
 ## What's new
+
+### 2.1.0
+
+- **The hi-hat and cymbal samples are built in again.** The closed and open hats, crash and ride play the free
+  1995 sample set by Rob Roy Recordings, which its author lets anyone copy and share free of charge. The complete
+  set is included unchanged with its text file, as he asks. Your own recordings in
+  `~/.local/share/linux9009/hat-samples/` still take their place, sound by sound.
 
 ### 2.0.1
 
@@ -201,9 +209,18 @@ LINUX-9009 is open source: all of its code is free software under the GNU Genera
 long as what you share stays under the same licence with its source. Bug reports, ideas and pull requests are
 welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
+### The hi-hat and cymbal samples
+
+The hi-hats and cymbals come from the free "Rhythm Composer Samples" set by Rob Roy Recordings (1995), recorded
+from the original drum machine. Its author writes that anyone may copy and share the set free of charge, as long as
+it stays complete and unchanged and is not sold. So the complete set is included as it comes, with its
+`TR909SET.TXT`, in [assets/rob-roy-909](assets/rob-roy-909) and in every package. The samples are not covered by the
+GPL, and you may not sell them or anything that includes them. `cargo build --no-default-features` builds without
+them (GPL code only); the hats and cymbals are then synthesised.
+
 ### Your own hi-hat and cymbal recordings
 
-LINUX-9009 comes with no recordings. If you have hi-hat and cymbal recordings you are allowed to use, put them in
+To use other hi-hat and cymbal recordings you are allowed to use, put them in
 `~/.local/share/linux9009/hat-samples/`, six WAV files per sound, for knob positions 0, 20, 40, 60, 80 and 100 %:
 
 - `ch-0.wav` … `ch-5.wav`: closed hat (DECAY)
@@ -211,8 +228,6 @@ LINUX-9009 comes with no recordings. If you have hi-hat and cymbal recordings yo
 - `crash-0.wav` … `crash-5.wav`: crash (TUNE)
 - `ride-0.wav` … `ride-5.wav`: ride (TUNE)
 
-A free sample set from 1995 that uses the names `hhcd0` … `hhcda`, `hhod…`, `cshd…` and `rided…` also works: unpack it
-into that folder as it comes. Upper or lower case, and files in subfolders, are fine.
-
-They are read when the app or plug-in starts. Whether you may use a given recording is up to its terms. That set, for
-example, is free for non-profit use only.
+The names `hhcd0` … `hhcda`, `hhod…`, `cshd…` and `rided…` work too. Upper or lower case, and files in subfolders,
+are fine. Any sound you provide replaces the built-in one; the others stay. They are read when the app or plug-in
+starts. Whether you may use a given recording is up to its terms.
