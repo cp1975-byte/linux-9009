@@ -1,0 +1,5 @@
+Name: xrender
+Description: uses the installed system library (no -dev package needed)
+Version: 99.0
+Libs: -lXrender
+Cflags:

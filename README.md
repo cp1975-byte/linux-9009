@@ -1,0 +1,81 @@
+# LINUX-909
+
+A Linux rhythm-composer plug-in (VST3 + CLAP) and stand-alone app modelled on the classic 909 drum machine.
+It has 11 voices: analog-style bass drum, snare, toms, rim shot and hand clap, plus sampled hi-hats and cymbals.
+The step sequencer has variations A–H, accent, weak beats, flam, sub steps, a last step for each instrument,
+shuffle and four scales. There are also per-instrument sub outputs, MIDI in and MIDI learn, MIDI/WAV export,
+and 128 patterns and 128 kits per bank. It comes with **CLASSICS**, a bank of the best-known 909 grooves.
+
+LINUX-909 is independent software. The analog voices are modelled on the published service information
+(circuit by circuit) and tuned to measurements. The hi-hat and cymbal sounds come from a free sample set (see below).
+It includes no code, graphics or presets from Roland.
+
+Not affiliated with, authorised or endorsed by Roland. Roland and TR-909 are trademarks of Roland Corporation, used
+here only to describe what the software is modelled on.
+
+![LINUX-909](docs/screenshot.png)
+
+<details><summary>Edit window</summary>
+
+![LINUX-909 edit window](docs/screenshot-edit.png)
+
+</details>
+
+## Install
+
+Download a package from the [latest release](https://github.com/cp1975-byte/linux-909/releases/latest):
+
+| Distribution | Package | Install with |
+| --- | --- | --- |
+| Debian, Ubuntu, Mint, Pop!_OS… | `linux909_*_amd64.deb` | `sudo apt install ./linux909_*_amd64.deb` |
+| Fedora, openSUSE, RHEL… | `linux909-*.x86_64.rpm` | `sudo dnf install ./linux909-*.x86_64.rpm` (or `zypper install`) |
+| Arch, Manjaro, EndeavourOS… | `linux909-*-x86_64.pkg.tar.zst` | `sudo pacman -U linux909-*-x86_64.pkg.tar.zst` |
+| Any other | `LINUX-909-*-linux-x86_64.tar.gz` | unpack, then `./install.sh` (just for you) or `sudo ./install.sh` (everyone) |
+
+The packages install:
+
+- the **VST3** plug-in in `/usr/lib/vst3/LINUX-909.vst3`
+- the **CLAP** plug-in in `/usr/lib/clap/LINUX-909.clap`
+- the **stand-alone app** `linux909`, with a menu entry
+
+Then rescan plug-ins in your DAW (Bitwig, REAPER, Ardour, Qtractor, Carla, LMMS…).
+
+## In a DAW
+
+- The pattern starts and stops with the DAW and stays locked to its tempo and bars, also after loops and jumps.
+- MIDI notes play the instruments and control the machine: 24–31 select variation A–H, 32 starts, 33 stops,
+  35/36 BD, 37 RS, 38/40 SD, 39 CP, 41/43 LT, 42/44 CH, 45/47 MT, 46 OH, 48/50 HT, 49 crash, 51 ride.
+- MIDI CC moves the knobs (default map, or right-click a knob for MIDI learn).
+- **Multi-out**: besides the main mix there are 11 stereo outputs (Sub 1–11). An instrument set to SUB in
+  OPTION ▸ Sub Output… leaves the main mix and plays on its own output.
+- The banks, the pattern and the kit are saved inside the DAW project.
+
+## CLASSICS bank
+
+In MEMORY SELECT (the LIST button) use the arrows next to BANK to switch to CLASSICS. Each pattern comes with its usual
+tempo and swing:
+
+Chicago Jack · Acid Trax · Detroit Techno · Deep House · Garage 2-Step · Speed Garage · Hard Techno · Minimal ·
+Trance 138 · Gabber 180 · Hip House · New Jack Swing · Electro 909 · Big Beat Breaks · Jungle 170 · Eurodance ·
+French House · Italo Disco · Tribal Techno · Afro House · Dub Techno · UK Hardcore · Snare Roll Build · Tom Fill 909
+
+It also has kits made for them: Classic 909, House, Techno Punch, Gabber Kick, Garage Tight, Trance Big, Acid Dry and
+Deep & Soft.
+
+## Build from source
+
+You need Rust (stable). The build uses the X11 and OpenGL libraries already installed, so no `-dev` packages are needed.
+
+```sh
+./bundle.sh      # plug-ins and app in dist/
+./package.sh     # .deb, .rpm, Arch and .tar.gz packages in dist/packages/
+cargo test
+```
+
+## Licence
+
+LINUX-909 is free software under the GNU General Public License, version 3 or later (see [LICENSE](LICENSE)).
+
+The hi-hat and cymbal samples in `assets/rob-roy-909/` are the free "Roland TR-909 Rhythm Composer Samples" set by
+Rob Roy Recordings (1995). They are included unchanged, together with their `TR909SET.TXT`, and not for profit, under
+the terms in that file. They are not covered by the GPL.

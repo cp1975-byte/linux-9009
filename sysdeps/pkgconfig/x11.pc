@@ -1,0 +1,5 @@
+Name: x11
+Description: uses the installed system library (no -dev package needed)
+Version: 99.0
+Libs: -lX11
+Cflags:
