@@ -273,6 +273,10 @@ pub struct Song {
     /// SETUP > VOICE MODEL: true = measured on real 909s (default), false = tuned to Roland's plug-in
     #[serde(default = "yes")]
     pub hardware_voicing: bool,
+    /// SETUP > VOICE MODEL: with the measured voicing, build the analogue voices from their
+    /// circuits (circuit.rs) instead of playing the measured curves back
+    #[serde(default = "yes")]
+    pub circuit_voicing: bool,
 }
 
 fn yes() -> bool {
@@ -316,6 +320,7 @@ impl Default for Song {
             invert_wheel: false,
             low_cpu: false,
             hardware_voicing: true,
+            circuit_voicing: true,
         }
     }
 }
@@ -621,7 +626,7 @@ impl Engine {
 
     pub fn hit(&mut self, i: usize, vel: f32) {
         let k = &self.song.kit;
-        let p = HitParams { tune: k.tune[i], decay: k.decay[i], attack: k.attack, tone: k.tone, snappy: k.snappy, hw: self.song.hardware_voicing };
+        let p = HitParams { tune: k.tune[i], decay: k.decay[i], attack: k.attack, tone: k.tone, snappy: k.snappy, hw: self.song.hardware_voicing, circuit: self.song.hardware_voicing && self.song.circuit_voicing };
         if i == CH {
             self.voices[OH].choke();
         }
@@ -1162,19 +1167,48 @@ mod hw_tests {
 
     #[test]
     fn every_measured_voice_sounds_and_stops() {
-        for hw in [true, false] {
+        for (hw, cir) in [(true, true), (true, false), (false, false)] {
             for i in 0..NI {
                 let mut song = Song::default();
                 song.hardware_voicing = hw;
+                song.circuit_voicing = cir;
                 let mut e = Engine::new(song, 48_000.0);
                 e.hit(i, 0.94);
                 let (mut l, mut r) = (vec![0.0f32; 96_000], vec![0.0f32; 96_000]);
                 e.render_stereo(&mut l, &mut r);
                 let peak = l.iter().chain(&r).fold(0.0f32, |m, v| m.max(v.abs()));
-                assert!(peak > 0.01 && peak <= 1.0, "inst {i} hw {hw}: peak {peak}");
-                assert!(l[95_000..].iter().all(|v| v.abs() < 0.01), "inst {i} hw {hw} still ringing");
+                assert!(peak > 0.01 && peak <= 1.0, "inst {i} hw {hw} circuit {cir}: peak {peak}");
+                assert!(l[95_000..].iter().all(|v| v.abs() < 0.01), "inst {i} hw {hw} circuit {cir} still ringing");
             }
         }
+    }
+
+    /// Circuit model: an accented hit charges the bass drum's capacitor higher, so it is louder
+    /// and rings longer (real 909, TUNE/DECAY max: +6 dB in the first 50 ms and ~0.1 s more before -55 dB).
+    #[test]
+    fn circuit_accent_is_louder_and_longer() {
+        let run = |g: f32| {
+            let mut song = Song::default();
+            song.kit.tune[BD] = 1.0;
+            song.kit.decay[BD] = 1.0;
+            song.kit.attack = 1.0;
+            let mut e = Engine::new(song, 48_000.0);
+            e.hit(BD, 0.94 * g);
+            let (mut l, mut r) = (vec![0.0f32; 96_000], vec![0.0f32; 96_000]);
+            e.render_stereo(&mut l, &mut r);
+            let win = |a: usize| l[a..a + 1200].iter().fold(0.0f32, |m, v| m.max(v.abs()));
+            let peak = win(0);
+            let rms = (l[..2400].iter().map(|v| v * v).sum::<f32>() / 2400.0).sqrt();
+            let end = (0..76).map(|k| k * 1200).find(|&a| win(a) < peak * 10f32.powf(-55.0 / 20.0)).unwrap_or(96_000);
+            (rms, end as f32 / 48_000.0)
+        };
+        let (p0, t0) = run(1.0);
+        let (p1, t1) = run(hw_accent_gain(1.0, BD));
+        let db = 20.0 * (p1 / p0).log10();
+        let longer = t1 - t0;
+        eprintln!("accent: +{db:.1} dB, {longer:.3} s longer");
+        assert!(db > 4.0 && db < 9.0, "accent {db} dB");
+        assert!(longer > 0.03 && longer < 0.3, "accent tail {longer} s");
     }
 
     #[test]

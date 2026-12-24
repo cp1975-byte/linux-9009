@@ -1723,24 +1723,35 @@ fn setup_window(ui: &Ui, cv: Cv, e: &mut Engine, info: &DrawInfo) {
 
     section_bar(ui, cv, 40.0, 940.0, 610.0, "VOICE MODEL");
     let y2 = 668.0;
-    text(ui, cv, 60.0, y2, "MEASURED HARDWARE", 15.5, INK, Align2::LEFT_CENTER);
+    text(ui, cv, 60.0, y2, "ANALOGUE VOICES", 15.5, INK, Align2::LEFT_CENTER);
     let b = cv.rc(326.0, y2, 44.0, 26.0);
     let r = ui.interact(b, Id::new("hw_voicing"), Sense::click());
     let hw = e.song.hardware_voicing;
+    let cir = hw && e.song.circuit_voicing;
     black_button(ui, cv, b, if hw { Some(Color32::from_rgb(236, 128, 10)) } else { None }, r.is_pointer_button_down_on());
     if r.clicked() {
-        e.song.hardware_voicing = !hw;
+        // CIRCUIT -> MEASURED -> PLUG-IN -> CIRCUIT
+        if cir {
+            e.song.circuit_voicing = false;
+        } else if hw {
+            e.song.hardware_voicing = false;
+        } else {
+            e.song.hardware_voicing = true;
+            e.song.circuit_voicing = true;
+        }
     }
     let d = cv.r(362.0, y2 - 13.0, 470.0, y2 + 13.0);
     lcd(ui, cv, d);
-    ui.painter().text(d.center(), Align2::CENTER_CENTER, if hw { "REAL 909" } else { "PLUG-IN" }, cv.m(13.0), LCD_TEXT);
-    let what = if hw {
-        "Measured on real 909s: pitch, envelopes, accent, levels"
+    ui.painter().text(d.center(), Align2::CENTER_CENTER, if cir { "CIRCUIT" } else if hw { "MEASURED" } else { "PLUG-IN" }, cv.m(13.0), LCD_TEXT);
+    let what = if cir {
+        "Built part by part: capacitors, VCOs, VCAs, resonators"
+    } else if hw {
+        "Measured curves of real 909s played back"
     } else {
         "Drums tuned to recordings of Roland's TR-909 plug-in"
     };
     text(ui, cv, 496.0, y2, what, 14.5, Color32::from_rgb(80, 80, 80), Align2::LEFT_CENTER);
-    text(ui, cv, 60.0, y2 + 40.0, "Turn it off for the sound of the earlier versions (tuned to Roland's plug-in).", 14.0, Color32::from_rgb(80, 80, 80), Align2::LEFT_CENTER);
+    text(ui, cv, 60.0, y2 + 40.0, "Click to switch: CIRCUIT (default), MEASURED (1.2-1.3 sound), PLUG-IN (1.0-1.1 sound). Hats and cymbals are the real ROM sounds.", 13.0, Color32::from_rgb(80, 80, 80), Align2::LEFT_CENTER);
 }
 
 fn grey_button(ui: &Ui, cv: Cv, rect: Rect, pressed: bool) {

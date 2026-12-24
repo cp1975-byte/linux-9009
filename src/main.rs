@@ -117,6 +117,12 @@ fn main() -> eframe::Result<()> {
         let v: Vec<f32> = args[i + 2..].iter().take(7).filter_map(|a| a.parse().ok()).collect();
         let sr = 44_100usize;
         let mut song = Song::default();
+        // LINUX909_MODEL=measured / plugin picks another voice model (default: circuit)
+        match std::env::var("LINUX909_MODEL").as_deref() {
+            Ok("measured") => song.circuit_voicing = false,
+            Ok("plugin") => song.hardware_voicing = false,
+            _ => {}
+        }
         let inst = v[0] as usize;
         song.kit.tune[inst] = v[1];
         song.kit.decay[inst] = v[2];

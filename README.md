@@ -6,8 +6,8 @@ The step sequencer has variations A–H, accent, weak beats, flam, sub steps, a 
 shuffle and four scales. There are also per-instrument sub outputs, MIDI in and MIDI learn, MIDI/WAV export,
 and 128 patterns and 128 kits per bank. It comes with **CLASSICS**, a bank of the best-known 909 grooves.
 
-LINUX-909 is independent software. The analog voices are modelled on the published service information
-(circuit by circuit) and tuned to measurements. The hi-hat and cymbal sounds come from a free sample set (see below).
+LINUX-909 is independent software. The analog voices are simulated part by part (capacitors, oscillators,
+transistor VCAs, resonators) and the part values are fitted to recordings of a real 909. The hi-hat and cymbal sounds come from a free sample set (see below).
 It includes no code, graphics or presets from Roland.
 
 Not affiliated with, authorised or endorsed by Roland. Roland and TR-909 are trademarks of Roland Corporation, used
@@ -22,6 +22,35 @@ here only to describe what the software is modelled on.
 </details>
 
 ## What's new
+
+### 1.4.0
+
+- **New CIRCUIT voice model, now the default.** The bass drum, snare, toms, rim shot and hand clap are now built
+  from their parts and worked out sample by sample, instead of playing measured curves back:
+  - the trigger charges the envelope capacitors;
+  - each oscillator is an integrator that ramps up and down between two comparator levels;
+  - each VCA is a transistor that opens above a threshold;
+  - the rim shot rings three resonators;
+  - the clap's envelope is retriggered by a small oscillator.
+
+  The part values were fitted to recordings of a real 909.
+- **Accent now works through the circuits.** The accent sets how high the trigger charges the capacitors, so an
+  accented hit is louder and also lasts longer. On the bass drum it is +5.9 dB and 0.1 s longer; the real unit
+  measures +6.3 dB and about 0.1 s.
+- **What got closer to the real unit:**
+  - The bass drum's pitch sweep is within about 20 cents of the real one (the measured model was about 40 cents off).
+  - The snare's first 15 ms now has the real fast pitch drop: 186 / 225 / 268 Hz against 184 / 225 / 273 Hz on the
+    real unit. The measured model gave 134 / 198 / 251 Hz.
+  - The toms now have the second oscillator the real ones have. It sits at 0.676 × the pitch, 4 to 7 dB lower, and
+    lasts longer. Their pitch follows the real unit within 9 to 14 cents.
+  - The level balance between the voices is the same as on the real unit.
+  - The envelopes stay within 1 to 2 dB of the real unit on average, about the same as the measured model (which is
+    a little closer on the bass drum's decay).
+- **SETUP ▸ VOICE MODEL** now switches between three sounds: CIRCUIT, MEASURED (the 1.2 to 1.3.2 sound) and PLUG-IN
+  (the 1.0 to 1.1 sound). The hi-hats and cymbals are recordings of the real machine's memory chips in every mode.
+- `tools/fit_circuit.py` works out every part value from a recording pack and prints how far each fit is off.
+- **Not modelled yet:** the circuit diagram's real resistor and capacitor values. The parts follow the circuit's
+  layout, but their values come from fitting the sound, not from the schematic.
 
 ### 1.3.2
 

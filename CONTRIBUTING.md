@@ -24,7 +24,8 @@ Where things are:
 
 | File | What it does |
 | --- | --- |
-| `src/synth.rs` | the 11 voices, modelled on the original circuits |
+| `src/synth.rs` | the 11 voices (MEASURED and PLUG-IN models, hats and cymbals) |
+| `src/circuit.rs` | the CIRCUIT model: the analogue voices built part by part (`tools/fit_circuit.py` fits the values) |
 | `src/engine.rs` | sequencer, kits, patterns, banks (FACTORY and CLASSICS), DAW sync, mixing |
 | `src/ui.rs` | the panel and its windows |
 | `src/lib.rs` | the VST3 / CLAP plug-in |

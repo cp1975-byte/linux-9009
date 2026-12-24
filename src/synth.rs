@@ -93,6 +93,8 @@ pub struct HitParams {
     pub snappy: f32,
     /// measured hardware voicing (see hw_tables.rs) instead of the plug-in-tuned one
     pub hw: bool,
+    /// component-level circuit model (circuit.rs) for the analogue voices
+    pub circuit: bool,
 }
 
 use crate::hw_tables as hwt;
@@ -154,6 +156,7 @@ pub struct Voice {
     /// how far the trigger is above a normal hit (0 = normal, 1 = full TOTAL ACCENT): on the
     /// hardware the accent voltage drives the envelope circuits, not only the VCA
     acc: f32,
+    cir: crate::circuit::Circuit,
 }
 
 #[inline]
@@ -222,6 +225,7 @@ impl Voice {
             smp_step: 1.0,
             shared_noise: 0.0,
             acc: 0.0,
+            cir: crate::circuit::Circuit::default(),
         }
     }
 
@@ -253,6 +257,10 @@ impl Voice {
         }
         self.sh_phase = 0.0;
         self.sh_val = 0.0;
+        if p.circuit && self.inst <= CP {
+            // the trigger's height is the accent voltage (a MIDI note at velocity 100 gives 0.94)
+            self.cir.trigger(self.inst, sr, vel / 0.94, &p);
+        }
         // hats and cymbals: the recorded samples of the real machine (see samples.rs)
         self.smp = [None, None];
         self.smp_pos = 0.0;
@@ -432,6 +440,18 @@ impl Voice {
         }
         // Times and pitches below are fitted to a recording of the original plug-in at its
         // default knob positions (each knob at 0.5 gives the original's default sound).
+        if p.circuit && self.inst <= CP {
+            let y = self.cir.next(self.shared_noise) * 0.94;
+            if !self.cir.live() {
+                self.active = false;
+            }
+            self.env_a *= fade;
+            if self.hold < 0.0 && self.env_a < 0.001 {
+                self.active = false;
+            }
+            self.t += dt;
+            return y * if self.hold < 0.0 { self.env_a } else { 1.0 };
+        }
         let out = match self.inst {
             BD if p.hw => {
                 // Measured on a real 909: the pitch curve for this TUNE and the envelope for this DECAY.

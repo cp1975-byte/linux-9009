@@ -4,6 +4,7 @@
 //! LINUX-909 as a VST3 / CLAP instrument plug-in. The stand-alone app (src/main.rs) uses the same
 //! engine, sounds and panel.
 
+pub mod circuit;
 pub mod engine;
 pub mod hw_tables;
 pub mod samples;
