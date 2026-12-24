@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// LINUX-909, a 909-style rhythm composer. Copyright (C) 2026 cp1975-byte and contributors.
+// LINUX-9009, an analogue-style drum machine. Copyright (C) 2026 cp1975-byte and contributors.
 
 //! Sound output for Linux. The system sound library is loaded when the program starts
 //! (PulseAudio / PipeWire first, then ALSA), so nothing extra is needed to build it.
 
-use linux909::engine::Engine;
+use linux9009::engine::Engine;
 use libloading::{Library, Symbol};
 use std::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void, CString};
 use std::sync::{Arc, Mutex};
@@ -51,7 +51,7 @@ impl Pulse {
             let spec = PaSampleSpec { format: 3, rate, channels: 2 };
             let bytes = (rate / 33) * 4;
             let attr = PaBufferAttr { maxlength: u32::MAX, tlength: bytes, prebuf: u32::MAX, minreq: u32::MAX, fragsize: u32::MAX };
-            let app = CString::new("LINUX-909").unwrap();
+            let app = CString::new("LINUX-9009").unwrap();
             let stream = CString::new("Rhythm composer").unwrap();
             let mut err: c_int = 0;
             let handle = new(std::ptr::null(), app.as_ptr(), 1, std::ptr::null(), stream.as_ptr(), &spec, std::ptr::null(), &attr, &mut err);

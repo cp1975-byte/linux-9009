@@ -1,4 +1,4 @@
-"""Draws packaging/linux909.png (256 x 256 menu icon) in the panel's colours.
+"""Draws packaging/linux9009.png (256 x 256 menu icon) in the panel's colours.
 usage: python3 -I tools/make_icon.py OUT.png FONT.ttf"""
 import sys
 from PIL import Image, ImageDraw, ImageFont
@@ -7,14 +7,14 @@ out, font = sys.argv[1], sys.argv[2]
 S = 4 * 256
 im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
 d = ImageDraw.Draw(im)
-d.rounded_rectangle((16, 16, S - 16, S - 16), 120, fill=(226, 227, 221))
-d.rectangle((16, 150, 100, S - 150), fill=(150, 150, 116))
-d.rectangle((S - 100, 150, S - 16, S - 150), fill=(105, 105, 80))
+d.rounded_rectangle((16, 16, S - 16, S - 16), 120, fill=(206, 214, 222))
+d.rectangle((16, 150, 100, S - 150), fill=(62, 70, 82))
+d.rectangle((S - 100, 150, S - 16, S - 150), fill=(48, 55, 66))
 d.rounded_rectangle((16, 16, S - 16, S - 16), 120, outline=(40, 40, 40), width=14)
 f1 = ImageFont.truetype(font, 150)
 f2 = ImageFont.truetype(font, 400)
-d.text((S / 2, 230), "LINUX", font=f1, fill=(240, 122, 52), anchor="mm")
-d.text((S / 2, 500), "909", font=f2, fill=(78, 86, 85), anchor="mm")
+d.text((S / 2, 230), "LINUX", font=f1, fill=(0, 156, 166), anchor="mm")
+d.text((S / 2, 500), "9009", font=ImageFont.truetype(font, 300), fill=(34, 48, 68), anchor="mm")
 # four step keys, two lit
 for i in range(4):
     x = 170 + i * 180

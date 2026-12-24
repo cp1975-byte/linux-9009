@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// LINUX-909, a 909-style rhythm composer. Copyright (C) 2026 cp1975-byte and contributors.
+// LINUX-9009, an analogue-style drum machine. Copyright (C) 2026 cp1975-byte and contributors.
 
-//! CIRCUIT voice model: the 909's analogue voices (bass drum, snare, toms, rim shot, clap) built
+//! CIRCUIT voice model: the original's analogue voices (bass drum, snare, toms, rim shot, clap) built
 //! from their parts and solved sample by sample, instead of playing measured curves back.
 //!
 //! The parts, as in the machine's block diagrams:
@@ -10,7 +10,7 @@
 //!   resistances (exact RC solution every sample);
 //! - VCAs: a transistor that starts conducting above a threshold voltage with a soft (exponential)
 //!   knee, so a hit ends faster as its capacitor nears the threshold, and an accented hit, which
-//!   charges the capacitor higher, rings longer (as measured on a real 909);
+//!   charges the capacitor higher, rings longer (as measured on the original hardware);
 //! - VCOs: a current-controlled integrator between two comparator levels (a slightly uneven
 //!   triangle), the current set by the pitch-envelope capacitor; reset by TRIG;
 //! - the differential-pair waveshaper that rounds the triangle toward a sine (tanh);
@@ -18,7 +18,7 @@
 //! - RC filters on the noise, the shared noise generator, and the saturating output stages.
 //!
 //! The component values (time constants, thresholds, the pots' tapers) are fitted to
-//! recordings of a real TR-909 by tools/fit_circuit.py; the fit errors are listed there.
+//! recordings of the original hardware by tools/fit_circuit.py; the fit errors are listed there.
 
 use crate::synth::{Biquad, FType, BD, HT, LT, MT, RS, SD};
 use std::f32::consts::TAU;
@@ -215,7 +215,7 @@ const SD_NTAU: [f32; 5] = [0.0574, 0.1286, 0.1343, 0.1239, 0.1393];
 const SD_NTH: [f32; 5] = [0.1985, 0.2565, 0.1935, 0.1293, 0.1332];
 const SD_NKNEE: f32 = 0.01533;
 
-/// Toms. Measured on a real 909 (spectrum of every TUNE position): two oscillators on one control
+/// Toms. Measured on the original hardware (spectrum of every TUNE position): two oscillators on one control
 /// voltage, the second at 0.676 × the first and 4-7 dB below it, dying more slowly; the sweep is
 /// proportional to the pitch (it adds to the VCO current), within 9-14 cents.
 struct Tom {
@@ -277,7 +277,7 @@ const TOMS: [Tom; 3] = [
     },
 ];
 
-/// Mixer input levels (BD SD LT MT HT RS CP), set so the voices balance as on the measured 909.
+/// Mixer input levels (BD SD LT MT HT RS CP), set so the voices balance as on the measured hardware.
 const OUT_TRIM: [f32; 7] = [1.148, 0.933, 1.216, 1.27, 1.19, 1.0, 1.0];
 
 /// The trigger edge that charges the capacitors (the CPU's pulse, differentiated).

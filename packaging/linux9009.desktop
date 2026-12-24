@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=LINUX-9009
+GenericName=Rhythm Composer
+Comment=analogue-style drum machine (stand-alone; the VST3 and CLAP plug-ins are installed too)
+Exec=linux9009
+Icon=linux9009
+Terminal=false
+Categories=AudioVideo;Audio;Midi;
+Keywords=drum;machine;rhythm;beat;sequencer;

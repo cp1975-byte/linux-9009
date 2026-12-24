@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// LINUX-909, a 909-style rhythm composer. Copyright (C) 2026 cp1975-byte and contributors.
+// LINUX-9009, an analogue-style drum machine. Copyright (C) 2026 cp1975-byte and contributors.
 
-//! LINUX-909 as a VST3 / CLAP instrument plug-in. The stand-alone app (src/main.rs) uses the same
+//! LINUX-9009 as a VST3 / CLAP instrument plug-in. The stand-alone app (src/main.rs) uses the same
 //! engine, sounds and panel.
 
 pub mod circuit;
@@ -37,23 +37,23 @@ impl<'a> PersistentField<'a, Song> for SongStore {
 }
 
 #[derive(Params)]
-pub struct Linux909Params {
+pub struct Linux9009Params {
     #[persist = "editor-state"]
     editor_state: Arc<EguiState>,
     #[persist = "song"]
     song: SongStore,
 }
 
-pub struct Linux909 {
-    params: Arc<Linux909Params>,
+pub struct Linux9009 {
+    params: Arc<Linux9009Params>,
     engine: Arc<Mutex<Engine>>,
 }
 
-impl Default for Linux909 {
+impl Default for Linux9009 {
     fn default() -> Self {
         let engine = Arc::new(Mutex::new(Engine::new(Song::default(), 48_000.0)));
         Self {
-            params: Arc::new(Linux909Params { editor_state: EguiState::from_size(1200, 525), song: SongStore(engine.clone()) }),
+            params: Arc::new(Linux9009Params { editor_state: EguiState::from_size(1200, 525), song: SongStore(engine.clone()) }),
             engine,
         }
     }
@@ -73,10 +73,10 @@ const SUB_NAMES: [&str; NI] = [
     "Sub 11 Ride",
 ];
 
-impl Plugin for Linux909 {
-    const NAME: &'static str = "LINUX-909";
+impl Plugin for Linux9009 {
+    const NAME: &'static str = "LINUX-9009";
     const VENDOR: &'static str = "Craft Anything";
-    const URL: &'static str = "https://github.com/cp1975-byte/linux-909";
+    const URL: &'static str = "https://github.com/cp1975-byte/linux-9009";
     const EMAIL: &'static str = "";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 
@@ -115,7 +115,7 @@ impl Plugin for Linux909 {
             ui::View::default(),
             |ctx, _| ctx.set_visuals(nih_plug_egui::egui::Visuals::dark()),
             move |ctx, _setter, view| {
-                ResizableWindow::new("linux909").min_size([600.0, 240.0]).show(ctx, state.as_ref(), |ui| {
+                ResizableWindow::new("linux9009").min_size([600.0, 240.0]).show(ctx, state.as_ref(), |ui| {
                     let info = ui::DrawInfo { sound: None, midi: true, plugin: true };
                     ui::draw_in(ui, &engine, view, &info);
                 });
@@ -182,18 +182,18 @@ impl Plugin for Linux909 {
     }
 }
 
-impl ClapPlugin for Linux909 {
+impl ClapPlugin for Linux9009 {
     const CLAP_ID: &'static str = "com.craft-anything.linux909";
-    const CLAP_DESCRIPTION: Option<&'static str> = Some("909-style rhythm composer");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("analogue-style drum machine");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
     const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::Instrument, ClapFeature::DrumMachine, ClapFeature::Synthesizer, ClapFeature::Stereo];
 }
 
-impl Vst3Plugin for Linux909 {
+impl Vst3Plugin for Linux9009 {
     const VST3_CLASS_ID: [u8; 16] = *b"Linux909RhythmCm";
     const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Instrument, Vst3SubCategory::Drum];
 }
 
-nih_export_clap!(Linux909);
-nih_export_vst3!(Linux909);
+nih_export_clap!(Linux9009);
+nih_export_vst3!(Linux9009);

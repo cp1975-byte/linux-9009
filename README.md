@@ -1,27 +1,43 @@
-# LINUX-909
+# LINUX-9009
 
-A Linux rhythm-composer plug-in (VST3 + CLAP) and stand-alone app modelled on the classic 909 drum machine.
-It has 11 voices: analog-style bass drum, snare, toms, rim shot and hand clap, plus sampled hi-hats and cymbals.
+A drum machine for Linux: a VST3 + CLAP plug-in and a stand-alone app, in the style of the classic mid-80s analogue
+drum machines. It has 11 voices: bass drum, snare, three toms, rim shot, hand clap, two hi-hats, crash and ride.
 The step sequencer has variations A–H, accent, weak beats, flam, sub steps, a last step for each instrument,
 shuffle and four scales. There are also per-instrument sub outputs, MIDI in and MIDI learn, MIDI/WAV export,
-and 128 patterns and 128 kits per bank. It comes with **CLASSICS**, a bank of the best-known 909 grooves.
+and 128 patterns and 128 kits per bank. It comes with **CLASSICS**, a bank of well-known dance-music grooves.
 
-LINUX-909 is independent software. The analog voices are simulated part by part (capacitors, oscillators,
-transistor VCAs, resonators) and the part values are fitted to recordings of a real 909. The hi-hat and cymbal sounds come from a free sample set (see below).
-It includes no code, graphics or presets from Roland.
+Every sound is synthesised: the analogue voices are simulated part by part (capacitors, oscillators, transistor
+VCAs, resonators), and the hi-hats and cymbals come from metallic oscillators through a 6-bit converter. The
+packages contain no audio recordings, and no code, graphics or presets from any manufacturer.
 
-Not affiliated with, authorised or endorsed by Roland. Roland and TR-909 are trademarks of Roland Corporation, used
-here only to describe what the software is modelled on.
+LINUX-9009 was called LINUX-909 until version 1.4. It is independent software, not affiliated with, authorised or
+endorsed by Roland Corporation.
 
-![LINUX-909](docs/screenshot.png)
+![LINUX-9009](docs/screenshot.png)
 
 <details><summary>Edit window</summary>
 
-![LINUX-909 edit window](docs/screenshot-edit.png)
+![LINUX-9009 edit window](docs/screenshot-edit.png)
 
 </details>
 
 ## What's new
+
+### 2.0.0
+
+- **New name: LINUX-9009** (it was LINUX-909), with a new look: a blue-grey panel with teal and navy, and the
+  title reads "LINUX 9009 · DRUM MACHINE".
+  - Installing 2.0 replaces LINUX-909: the packages remove the old one.
+  - Your banks (`~/LINUX-909 Banks`) and saved state are still found.
+  - DAW projects made with LINUX-909 still open, because the plug-in keeps its old internal ID.
+- **No recordings are included any more.** The hi-hat and cymbal samples (a 1995 sample set) are gone from the
+  program, the packages and the source. They were recordings of another manufacturer's sounds, and their terms
+  don't allow commercial use, which the GPL does. The hi-hats and cymbals are now synthesised.
+- **You can add your own hat and cymbal recordings.** If you have recordings you may use, put them in
+  `~/.local/share/linux9009/hat-samples/` and they are played instead (see "Your own hi-hat and cymbal recordings"
+  below).
+- The measuring tools (`tools/measure_hardware.py`, `tools/fit_circuit.py`) still read recordings you supply
+  yourself. They write only numbers (pitch, envelope and part values), never audio.
 
 ### 1.4.0
 
@@ -123,20 +139,20 @@ here only to describe what the software is modelled on.
 
 ## Install
 
-Download a package from the [latest release](https://github.com/cp1975-byte/linux-909/releases/latest):
+Download a package from the [latest release](https://github.com/cp1975-byte/linux-9009/releases/latest):
 
 | Distribution | Package | Install with |
 | --- | --- | --- |
-| Debian, Ubuntu, Mint, Pop!_OS… | `linux909_*_amd64.deb` | `sudo apt install ./linux909_*_amd64.deb` |
-| Fedora, openSUSE, RHEL… | `linux909-*.x86_64.rpm` | `sudo dnf install ./linux909-*.x86_64.rpm` (or `zypper install`) |
-| Arch, Manjaro, EndeavourOS… | `linux909-*-x86_64.pkg.tar.zst` | `sudo pacman -U linux909-*-x86_64.pkg.tar.zst` |
-| Any other | `LINUX-909-*-linux-x86_64.tar.gz` | unpack, then `./install.sh` (just for you) or `sudo ./install.sh` (everyone) |
+| Debian, Ubuntu, Mint, Pop!_OS… | `linux9009_*_amd64.deb` | `sudo apt install ./linux9009_*_amd64.deb` |
+| Fedora, openSUSE, RHEL… | `linux9009-*.x86_64.rpm` | `sudo dnf install ./linux9009-*.x86_64.rpm` (or `zypper install`) |
+| Arch, Manjaro, EndeavourOS… | `linux9009-*-x86_64.pkg.tar.zst` | `sudo pacman -U linux9009-*-x86_64.pkg.tar.zst` |
+| Any other | `LINUX-9009-*-linux-x86_64.tar.gz` | unpack, then `./install.sh` (just for you) or `sudo ./install.sh` (everyone) |
 
 The packages install:
 
-- the **VST3** plug-in in `/usr/lib/vst3/LINUX-909.vst3`
-- the **CLAP** plug-in in `/usr/lib/clap/LINUX-909.clap`
-- the **stand-alone app** `linux909`, with a menu entry
+- the **VST3** plug-in in `/usr/lib/vst3/LINUX-9009.vst3`
+- the **CLAP** plug-in in `/usr/lib/clap/LINUX-9009.clap`
+- the **stand-alone app** `linux9009`, with a menu entry
 
 Then rescan plug-ins in your DAW (Bitwig, REAPER, Ardour, Qtractor, Carla, LMMS…).
 
@@ -156,10 +172,10 @@ In MEMORY SELECT (the LIST button) use the arrows next to BANK to switch to CLAS
 tempo and swing:
 
 Chicago Jack · Acid Trax · Detroit Techno · Deep House · Garage 2-Step · Speed Garage · Hard Techno · Minimal ·
-Trance 138 · Gabber 180 · Hip House · New Jack Swing · Electro 909 · Big Beat Breaks · Jungle 170 · Eurodance ·
-French House · Italo Disco · Tribal Techno · Afro House · Dub Techno · UK Hardcore · Snare Roll Build · Tom Fill 909
+Trance 138 · Gabber 180 · Hip House · New Jack Swing · Electro · Big Beat Breaks · Jungle 170 · Eurodance ·
+French House · Italo Disco · Tribal Techno · Afro House · Dub Techno · UK Hardcore · Snare Roll Build · Tom Fill
 
-It also has kits made for them: Classic 909, House, Techno Punch, Gabber Kick, Garage Tight, Trance Big, Acid Dry and
+It also has kits made for them: Classic, House, Techno Punch, Gabber Kick, Garage Tight, Trance Big, Acid Dry and
 Deep & Soft.
 
 ## Build from source
@@ -174,19 +190,19 @@ cargo test
 
 ## Open source
 
-LINUX-909 is open source: all of its code is free software under the GNU General Public License, version 3 or later
+LINUX-9009 is open source: all of its code is free software under the GNU General Public License, version 3 or later
 (see [LICENSE](LICENSE)). You may use it for anything, study and change the code, and share it, changed or not, as
 long as what you share stays under the same licence with its source. Bug reports, ideas and pull requests are
 welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-### The hi-hat and cymbal samples
+### Your own hi-hat and cymbal recordings
 
-The hi-hat and cymbal samples in `assets/rob-roy-909/` are the free "Roland TR-909 Rhythm Composer Samples" set by
-Rob Roy Recordings (1995). They are not covered by the GPL. They are included unchanged, together with their
-`TR909SET.TXT`, and not for profit, under the terms in that file. The packages also carry the complete set.
+LINUX-9009 comes with no recordings. If you have hi-hat and cymbal recordings you are allowed to use, put them in
+`~/.local/share/linux9009/hat-samples/`, six WAV files per sound, for knob positions 0, 20, 40, 60, 80 and 100 %:
 
-To build a version made only of GPL code, leave the samples out. The hi-hats and cymbals are then synthesised:
+- `ch-0.wav` … `ch-5.wav`: closed hat (DECAY)
+- `oh-0.wav` … `oh-5.wav`: open hat (DECAY)
+- `crash-0.wav` … `crash-5.wav`: crash (TUNE)
+- `ride-0.wav` … `ride-5.wav`: ride (TUNE)
 
-```sh
-cargo build --release --no-default-features
-```
+They are read when the app or plug-in starts. Whether you may use a given recording is up to its terms.

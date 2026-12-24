@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// LINUX-909, a 909-style rhythm composer. Copyright (C) 2026 cp1975-byte and contributors.
+// LINUX-9009, an analogue-style drum machine. Copyright (C) 2026 cp1975-byte and contributors.
 
-//! LINUX-909 rhythm composer: stand-alone drum machine for Linux.
+//! LINUX-9009 rhythm composer: stand-alone drum machine for Linux.
 
 mod audio;
 mod midi;
 
-use linux909::{engine, ui};
+use linux9009::{engine, ui};
 
 use eframe::egui;
 use engine::{Engine, Song};
@@ -18,7 +18,14 @@ fn save_path() -> PathBuf {
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
         .unwrap_or_else(|| PathBuf::from("."));
-    base.join("linux909").join("state.json")
+    // before 2.0 the app was called LINUX-909 and kept its state in ~/.config/linux909
+    let new = base.join("linux9009").join("state.json");
+    let old = base.join("linux909").join("state.json");
+    if !new.exists() && old.exists() {
+        old
+    } else {
+        new
+    }
 }
 
 fn load_song() -> Option<Song> {
@@ -112,13 +119,13 @@ fn main() -> eframe::Result<()> {
     let play = flag("--play");
 
     // --render-voice <wav> <inst 0-10> <tune> <decay> <attack> <tone> <snappy> [velocity]: one dry hit,
-    // mono, 44.1 kHz, level full, like the hardware recordings in assets/rob-roy-909 (comparison).
+    // mono, 44.1 kHz, level full, for comparing with recordings of the original hardware.
     if let Some(i) = args.iter().position(|a| a == "--render-voice") {
         let v: Vec<f32> = args[i + 2..].iter().take(7).filter_map(|a| a.parse().ok()).collect();
         let sr = 44_100usize;
         let mut song = Song::default();
-        // LINUX909_MODEL=measured / plugin picks another voice model (default: circuit)
-        match std::env::var("LINUX909_MODEL").as_deref() {
+        // LINUX9009_MODEL=measured / plugin picks another voice model (default: circuit)
+        match std::env::var("LINUX9009_MODEL").as_deref() {
             Ok("measured") => song.circuit_voicing = false,
             Ok("plugin") => song.hardware_voicing = false,
             _ => {}
@@ -137,12 +144,12 @@ fn main() -> eframe::Result<()> {
         let (mut l, mut r) = (vec![0.0f32; n], vec![0.0f32; n]);
         e.render_stereo(&mut l, &mut r);
         let mono: Vec<f32> = l.iter().zip(&r).map(|(a, b)| (a + b) * 0.5).collect();
-        std::fs::write(&args[i + 1], linux909::tools::wav_bytes(&mono, &mono, sr as u32)).expect("write the WAV");
+        std::fs::write(&args[i + 1], linux9009::tools::wav_bytes(&mono, &mono, sr as u32)).expect("write the WAV");
         return Ok(());
     }
 
     // --render-hits <wav>: one hit of each instrument (BD SD LT MT HT RS CP CH OH CC RC), 2 s apart
-    // from 1 s, MIDI velocity 100, 48 kHz, default kit, no window. Same timing as tools/tr909-hits.mid,
+    // from 1 s, MIDI velocity 100, 48 kHz, default kit, no window. Same timing as tools/calibration-hits.mid,
     // so it can be compared with a recording of the original.
     if let Some(path) = args.iter().position(|a| a == "--render-hits").and_then(|i| args.get(i + 1)) {
         let sr = 48_000usize;
@@ -215,8 +222,8 @@ fn main() -> eframe::Result<()> {
     let scale = 0.75;
     let h = ui::canvas_height(compact, open_edit);
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("LINUX-909 Rhythm Composer")
-        .with_app_id("linux909")
+        .with_title("LINUX-9009 drum machine")
+        .with_app_id("linux9009")
         .with_inner_size([ui::W * scale, h * scale])
         .with_min_inner_size([640.0, 260.0]);
     if screenshot.is_some() {
@@ -232,7 +239,7 @@ fn main() -> eframe::Result<()> {
     let open_win = if flag("--help-window") { Some(ui::Overlay::Help) } else if flag("--about") { Some(ui::Overlay::About) } else if flag("--subout") { Some(ui::Overlay::SubOut) } else if flag("--setup") { Some(ui::Overlay::Setup) } else { None };
     let open_gp = flag("--panel");
     eframe::run_native(
-        "LINUX-909",
+        "LINUX-9009",
         options,
         Box::new(move |cc| {
             cc.egui_ctx.set_visuals(egui::Visuals::dark());

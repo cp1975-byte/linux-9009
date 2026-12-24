@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// LINUX-909, a 909-style rhythm composer. Copyright (C) 2026 cp1975-byte and contributors.
+// LINUX-9009, an analogue-style drum machine. Copyright (C) 2026 cp1975-byte and contributors.
 
 //! Patterns, kits, banks and the step sequencer that plays them.
 
@@ -270,7 +270,7 @@ pub struct Song {
     /// OPTION > Optimize for Lower CPU Usage (redraw the panel less often)
     #[serde(default)]
     pub low_cpu: bool,
-    /// SETUP > VOICE MODEL: true = measured on real 909s (default), false = tuned to Roland's plug-in
+    /// SETUP > VOICE MODEL: true = modelled on real hardware (default), false = the 1.0-1.1 sound
     #[serde(default = "yes")]
     pub hardware_voicing: bool,
     /// SETUP > VOICE MODEL: with the measured voicing, build the analogue voices from their
@@ -283,12 +283,12 @@ fn yes() -> bool {
     true
 }
 
-/// Accent boost measured on a real 909 (level of the first 50 ms, dB) for TOTAL ACCENT 0, 20 … 100 %,
+/// Accent boost measured on the original hardware (level of the first 50 ms, dB) for TOTAL ACCENT 0, 20 … 100 %,
 /// and how strongly each instrument follows it (BD SD LT MT HT RS CP CH OH CC RC).
 const HW_ACCENT_DB: [f32; 6] = [0.0, 1.1, 2.3, 4.0, 5.6, 6.3];
 const HW_ACCENT_SCALE: [f32; NI] = [1.06, 0.97, 1.1, 1.1, 1.1, 0.67, 0.79, 1.1, 1.1, 1.25, 1.25];
 
-/// Measured voicing: the instruments' levels against the bass drum as on a real 909 (dB → gain):
+/// Measured voicing: the instruments' levels against the bass drum as on the original hardware (dB → gain):
 /// BD 0, SD +1.0, LT -1.1, MT -2.3, HT -1.0, RS -0.3, CP +5.7, CH +13.4, OH +5.7, CC +1.3, RC -1.7 dB.
 const HW_TRIM: [f32; NI] = [1.0, 1.122, 0.881, 0.767, 0.891, 0.967, 1.93, 3.42, 1.53, 1.161, 0.822];
 
@@ -358,6 +358,8 @@ pub struct Engine {
 
 impl Engine {
     pub fn new(song: Song, sr: f32) -> Self {
+        // read any hi-hat / cymbal recordings now, not on the audio thread
+        let _ = crate::samples::get();
         Engine {
             song,
             sr,
@@ -601,7 +603,7 @@ impl Engine {
             // shuffle delays every second step
             let mut at = start;
             if s % 2 == 1 {
-                // the real 909 has 7 shuffle positions, 2 of its 24 clocks per 16th each (measured)
+                // the original hardware has 7 shuffle positions, 2 of its 24 clocks per 16th each (measured)
                 let sh = if self.song.hardware_voicing { (self.song.shuffle * 6.0).round() / 6.0 } else { self.song.shuffle };
                 at += step_len * 0.5 * (sh * pat.shuffle[i]) as f64;
             }
@@ -908,8 +910,8 @@ pub fn factory_bank() -> Bank {
     b
 }
 
-// ---------------- CLASSICS: the best-known 909 grooves ----------------
-// Drum patterns in the styles the 909 made famous (Chicago house, acid, Detroit techno, garage,
+// ---------------- CLASSICS: well-known drum-machine grooves ----------------
+// Drum patterns in the styles classic drum machines made famous (Chicago house, acid, Detroit techno, garage,
 // trance, gabber, breaks...). Each one carries its usual tempo and swing.
 
 pub const CLASSICS: &str = "CLASSICS";
@@ -982,7 +984,7 @@ pub fn classics_bank() -> Bank {
             var(&[(A, "x...x.......x..."), (R_BD, "x......x..x....."), (R_SD, two_four), (R_CH, "x.x.x.x.x.x.x.x."), (R_RS, "......x.......x.")]),
             var(&[(A, "x...x.......x..."), (R_BD, "x.x....x..x..x.."), (R_SD, "....x.......x..x"), (R_CP, two_four), (R_CH, "x.x.x.x.x.x.x.x.")]),
         ]),
-        classic("ELECTRO 909", 125.0, 0.05, vec![
+        classic("ELECTRO", 125.0, 0.05, vec![
             var(&[(A, "x.....x...x....."), (R_BD, "x.....x...x....."), (R_SD, two_four), (R_CH, "x.xxx.xxx.xxx.xx")]),
             var(&[(A, "x.....x...x....."), (R_BD, "x.....x...x..x.."), (R_SD, two_four), (R_CP, two_four), (R_CH, "x.xxx.xxx.xxx.xx"), (R_HT, "..........x...x."), (R_LT, "...............x")]),
         ]),
@@ -1030,7 +1032,7 @@ pub fn classics_bank() -> Bank {
             var(&[(A, "xxxxxxxxxxxxxxxx"), (R_BD, four), (R_SD, "2222222244444444")]),
             var(&[(A, four), (R_BD, four), (R_CC, "x..............."), (R_OH, off), (R_CP, two_four)]),
         ]),
-        classic("TOM FILL 909", 128.0, 0.0, vec![
+        classic("TOM FILL", 128.0, 0.0, vec![
             var(&[(A, "x...x...x...x..."), (R_BD, four), (R_HT, "x.x.x..........."), (R_MT, "......x.x.x....."), (R_LT, "............x.x.")]),
             var(&[(A, "x.x.x.x.x.x.x.x."), (R_BD, four), (R_HT, "xxxx............"), (R_MT, "....xxxx........"), (R_LT, "........xxxx2222")]),
         ]),
@@ -1038,7 +1040,7 @@ pub fn classics_bank() -> Bank {
     for (i, p) in pats.into_iter().enumerate() {
         b.patterns[i] = p;
     }
-    let std = Kit { name: "CLASSIC 909".into(), ..Default::default() };
+    let std = Kit { name: "CLASSIC".into(), ..Default::default() };
     let mut kits = vec![std.clone()];
     let mut k = std.clone();
     k.name = "HOUSE".into();
@@ -1184,7 +1186,7 @@ mod hw_tests {
     }
 
     /// Circuit model: an accented hit charges the bass drum's capacitor higher, so it is louder
-    /// and rings longer (real 909, TUNE/DECAY max: +6 dB in the first 50 ms and ~0.1 s more before -55 dB).
+    /// and rings longer (original hardware, TUNE/DECAY max: +6 dB in the first 50 ms and ~0.1 s more before -55 dB).
     #[test]
     fn circuit_accent_is_louder_and_longer() {
         let run = |g: f32| {

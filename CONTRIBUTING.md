@@ -1,11 +1,11 @@
-# Contributing to LINUX-909
+# Contributing to LINUX-9009
 
-Thank you for helping. LINUX-909 is free software under the GNU GPL, version 3 or later. Anything you contribute is
+Thank you for helping. LINUX-9009 is free software under the GNU GPL, version 3 or later. Anything you contribute is
 shared under the same licence.
 
 ## Reporting a problem
 
-Open an issue at https://github.com/cp1975-byte/linux-909/issues and include:
+Open an issue at https://github.com/cp1975-byte/linux-9009/issues and include:
 
 - your distribution and DAW (or "stand-alone"), and whether you use the VST3 or the CLAP plug-in
 - what you did, what you expected and what happened instead
@@ -37,4 +37,4 @@ Please keep pull requests small and focused, run `cargo test` first, and add a l
 notes in your pull request. New patterns and kits for the CLASSICS bank are welcome. Write them yourself; don't copy
 them from commercial products.
 
-Don't add samples, graphics or presets taken from Roland products, or anything else you don't have the right to share.
+Don't add audio recordings, graphics or presets taken from other products, or anything else you don't have the right to share. LINUX-9009 ships no recordings.

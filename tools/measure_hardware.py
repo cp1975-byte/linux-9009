@@ -2,13 +2,16 @@
 bass drum, toms and snare, as functions of their knobs. These are measurements (Hz and dB over time);
 no audio from the recordings goes into the program.
 
-usage: python3 -I tools/measure_hardware.py PACK_DIR OUT.rs
+usage: python3 -I tools/measure_hardware.py PACK_DIR OUT.rs HAT_SET_DIR
 PACK_DIR: the "TR-909-96kHz-24bit" folder of the audiorealism.se TR-909 sample pack (one 909, recorded
 from its individual outputs at 96 kHz; knobs at 0/25/50/75/100 % or 0..100 % in steps of 10 %).
+HAT_SET_DIR: a hi-hat set with six DECAY positions (HHCD0..HHCDA, HHOD0..HHODA): the open hat's DECAY
+curves and the envelopes used when you supply your own hat recordings (see src/samples.rs).
+Neither recording set is part of this project.
 """
 import math, os, struct, sys
 
-pack, out = sys.argv[1], sys.argv[2]
+pack, out, hat_set = sys.argv[1], sys.argv[2], sys.argv[3]
 STEP = 0.005          # table time step (s)
 NP = 81               # pitch curves: 0 .. 0.4 s
 NE = 301              # envelopes: 0 .. 1.5 s
@@ -205,9 +208,9 @@ print("hi-hats", file=sys.stderr)
 src.append("/// closed hi-hat envelope (dB) for DECAY 0, 25, 50, 75, 100 %, every 5 ms to 0.515 s")
 src.append(table("CH_ENV", [hat_env(*read(f(f"ClosedHat/ClosedHat909-decay{k:03d}.wav"))) for k in KN]))
 here = os.path.dirname(os.path.abspath(__file__))
-rr = lambda n: read(os.path.join(here, "..", "assets", "rob-roy-909", n + ".WAV"), 1)
+rr = lambda n: read(os.path.join(hat_set, n + ".WAV"), 1)
 # the open hat's DECAY knob, measured at six positions on Rob Roy's 909 (HHOD0 .. HHODA)
-src.append("/// open hi-hat envelope (dB) for DECAY 0, 20, 40, 60, 80, 100 % (Rob Roy's HHOD0..HHODA)")
+src.append("/// open hi-hat envelope (dB) for DECAY 0, 20, 40, 60, 80, 100 % (HHOD0..HHODA of the hat set)")
 src.append(table("OH_ENV", [hat_env(*rr(f"HHOD{k}")) for k in "02468A"]))
 src.append("/// envelope of the sample the open hat is played from (HHODA.WAV)")
 src.append(table("HAT_SRC_ENV", [hat_env(*rr("HHODA"))]))

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// LINUX-909, a 909-style rhythm composer. Copyright (C) 2026 cp1975-byte and contributors.
+// LINUX-9009, an analogue-style drum machine. Copyright (C) 2026 cp1975-byte and contributors.
 
 //! The panel, drawn on a 1600-wide canvas that is scaled to the window (drag the window
 //! corner to zoom, like the original).
@@ -14,15 +14,15 @@ pub const H_ORIGINAL: f32 = 940.0;
 pub const H_COMPACT: f32 = 596.0;
 pub const H_EDIT: f32 = 1170.0;
 
-const BG_TOP: Color32 = Color32::from_rgb(229, 230, 225);
-const BG_BOT: Color32 = Color32::from_rgb(216, 217, 211);
-const SLATE: Color32 = Color32::from_rgb(80, 88, 87);
-const ORANGE: Color32 = Color32::from_rgb(240, 122, 52);
-const ORANGE_BOX: Color32 = Color32::from_rgb(234, 124, 66);
+const BG_TOP: Color32 = Color32::from_rgb(208, 215, 223);
+const BG_BOT: Color32 = Color32::from_rgb(192, 200, 210);
+const SLATE: Color32 = Color32::from_rgb(34, 48, 68);
+const ORANGE: Color32 = Color32::from_rgb(0, 156, 166);
+const ORANGE_BOX: Color32 = Color32::from_rgb(0, 138, 150);
 const INK: Color32 = Color32::from_rgb(28, 30, 30);
 const LCD: Color32 = Color32::from_rgb(64, 0, 0);
 const LCD_TEXT: Color32 = Color32::from_rgb(255, 64, 40);
-const KNOB_PTR: Color32 = Color32::from_rgb(249, 135, 52);
+const KNOB_PTR: Color32 = Color32::from_rgb(30, 196, 206);
 
 /// Edit window rows from top to bottom, as in the original (its "ptnStepInst" table).
 const EDIT_ORDER: [usize; NROWS] = [0, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
@@ -110,7 +110,14 @@ pub fn canvas_height(compact: bool, edit: bool) -> f32 {
 }
 
 pub fn banks_folder() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(".")).join("LINUX-909 Banks")
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
+    // before 2.0 the banks folder was called "LINUX-909 Banks"
+    let (new, old) = (home.join("LINUX-9009 Banks"), home.join("LINUX-909 Banks"));
+    if !new.exists() && old.exists() {
+        old
+    } else {
+        new
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -180,7 +187,7 @@ fn heavy(ui: &Ui, cv: Cv, x: f32, y: f32, s: &str, size: f32, color: Color32, al
     }
 }
 
-/// Wide, spaced capitals (for "RHYTHM COMPOSER").
+/// Wide, spaced capitals (for "DRUM MACHINE").
 fn spaced(ui: &Ui, cv: Cv, x_right: f32, y: f32, s: &str, size: f32, spacing: f32, color: Color32) {
     let chars: Vec<char> = s.chars().collect();
     let total = chars.len() as f32 * spacing;
@@ -437,9 +444,9 @@ pub fn draw_in(ui: &mut Ui, engine: &std::sync::Mutex<Engine>, view: &mut View, 
 fn draw_base(ui: &Ui, cv: Cv, y0: f32, y1: f32) {
     vgrad(ui, cv.r(0.0, y0, W, y1), BG_TOP, BG_BOT);
     // wooden-olive side cheeks
-    hgrad(ui, cv.r(0.0, y0, 23.0, y1), Color32::from_rgb(160, 160, 124), Color32::from_rgb(132, 132, 100));
-    hgrad(ui, cv.r(1577.0, y0, W, y1), Color32::from_rgb(118, 118, 90), Color32::from_rgb(92, 92, 70));
-    ui.painter().line_segment([cv.p(23.0, y0), cv.p(23.0, y1)], Stroke::new(1.0 * cv.s, Color32::from_rgb(110, 110, 90)));
+    hgrad(ui, cv.r(0.0, y0, 23.0, y1), Color32::from_rgb(62, 70, 82), Color32::from_rgb(48, 55, 66));
+    hgrad(ui, cv.r(1577.0, y0, W, y1), Color32::from_rgb(48, 55, 66), Color32::from_rgb(34, 39, 48));
+    ui.painter().line_segment([cv.p(23.0, y0), cv.p(23.0, y1)], Stroke::new(1.0 * cv.s, Color32::from_rgb(40, 46, 56)));
     ui.painter().line_segment([cv.p(1577.0, y0), cv.p(1577.0, y1)], Stroke::new(1.0 * cv.s, Color32::from_rgb(190, 190, 180)));
     if y0 == 0.0 {
         ui.painter().rect_filled(cv.r(0.0, 0.0, W, 3.0), 0.0, Color32::BLACK);
@@ -449,16 +456,16 @@ fn draw_base(ui: &Ui, cv: Cv, y0: f32, y1: f32) {
 #[allow(clippy::too_many_arguments)]
 fn draw_top(ui: &Ui, cv: Cv, e: &mut Engine, view: &mut View, ky: f32, by: f32, compact: bool, toggle_edit: &mut bool) {
     let s = cv.s;
-    let title = Color32::from_rgb(78, 86, 85);
+    let title = Color32::from_rgb(34, 48, 68);
     // ---- header ----
     if compact {
         bold(ui, cv, 60.0, 33.0, "LINUX", 44.0, ORANGE, Align2::LEFT_CENTER);
-        heavy(ui, cv, 222.0, 33.0, "909", 50.0, title, Align2::LEFT_CENTER);
-        spaced(ui, cv, 1540.0, 39.0, "RHYTHM COMPOSER", 33.0, 32.5, title);
+        heavy(ui, cv, 222.0, 33.0, "9009", 50.0, title, Align2::LEFT_CENTER);
+        spaced(ui, cv, 1540.0, 39.0, "DRUM MACHINE", 33.0, 32.5, title);
     } else {
         bold(ui, cv, 113.0, 80.0, "LINUX", 56.0, ORANGE, Align2::LEFT_CENTER);
-        heavy(ui, cv, 108.0, 264.0, "909", 78.0, title, Align2::LEFT_CENTER);
-        spaced(ui, cv, 1462.0, 276.0, "RHYTHM COMPOSER", 34.0, 30.5, title);
+        heavy(ui, cv, 108.0, 264.0, "9009", 78.0, title, Align2::LEFT_CENTER);
+        spaced(ui, cv, 1462.0, 276.0, "DRUM MACHINE", 34.0, 30.5, title);
     }
 
     // ---- instrument sections ----
@@ -722,7 +729,7 @@ fn draw_top(ui: &Ui, cv: Cv, e: &mut Engine, view: &mut View, ky: f32, by: f32, 
             2 => view.overlay == Overlay::Help,
             _ => view.overlay == Overlay::About,
         };
-        black_button(ui, cv, rect, if on { Some(Color32::from_rgb(236, 128, 10)) } else { None }, r.is_pointer_button_down_on());
+        black_button(ui, cv, rect, if on { Some(Color32::from_rgb(0, 172, 182)) } else { None }, r.is_pointer_button_down_on());
         if r.clicked() {
             match i {
                 0 => view.panel_gp = !view.panel_gp,
@@ -743,7 +750,7 @@ fn draw_top(ui: &Ui, cv: Cv, e: &mut Engine, view: &mut View, ky: f32, by: f32, 
             while k < 16 {
                 let x0 = 228.0 + k as f32 * 82.0;
                 let x1 = (228.0 + (k + g) as f32 * 82.0 - 6.0).min(1533.0);
-                let col = if row == scale_row { Color32::from_rgb(96, 106, 105) } else { Color32::from_rgb(82, 90, 90) };
+                let col = if row == scale_row { Color32::from_rgb(52, 68, 90) } else { Color32::from_rgb(36, 50, 70) };
                 ui.painter().rect_filled(cv.r(x0, y, x1, y + 20.0), 0.0, col);
                 // notes at each beat of the group
                 let beats = match g {
@@ -830,7 +837,7 @@ fn draw_top(ui: &Ui, cv: Cv, e: &mut Engine, view: &mut View, ky: f32, by: f32, 
 
     // ---- instrument pads ----
     let gy = 520.0 + by;
-    ui.painter().rect_filled(cv.r(228.0, gy, 1540.0, gy + 22.0), 0.0, Color32::from_rgb(82, 90, 89));
+    ui.painter().rect_filled(cv.r(228.0, gy, 1540.0, gy + 22.0), 0.0, Color32::from_rgb(36, 50, 70));
     let pads: [(f32, f32, &[(&str, usize)]); 8] = [
         (228.0, 384.0, &[("BASS DRUM", BD)]),
         (393.0, 549.0, &[("SNARE DRUM", SD)]),
@@ -1033,7 +1040,7 @@ fn draw_edit(ui: &Ui, cv: Cv, e: &mut Engine, view: &mut View, y0: f32) {
         while k < 16 {
             let x0 = 535.0 + k as f32 * 64.0;
             let x1 = (535.0 + (k + g) as f32 * 64.0 - 5.0).min(1557.0);
-            ui.painter().rect_filled(cv.r(x0, yy, x1, yy + 6.0), 0.0, if lit { Color32::from_rgb(110, 120, 118) } else { Color32::from_rgb(87, 95, 94) });
+            ui.painter().rect_filled(cv.r(x0, yy, x1, yy + 6.0), 0.0, if lit { Color32::from_rgb(110, 120, 118) } else { Color32::from_rgb(40, 56, 78) });
             k += g;
         }
     }
@@ -1365,8 +1372,8 @@ fn draw_overlays(ctx: &egui::Context, e: &mut Engine, view: &mut View, info: &Dr
 /// Window body in the panel's style; returns true when its close button was clicked.
 fn panel_frame(ui: &Ui, cv: Cv, w: f32, h: f32, title: &str) -> bool {
     vgrad(ui, cv.r(0.0, 0.0, w, h), BG_TOP, BG_BOT);
-    hgrad(ui, cv.r(0.0, 0.0, 16.0, h), Color32::from_rgb(160, 160, 124), Color32::from_rgb(132, 132, 100));
-    hgrad(ui, cv.r(w - 16.0, 0.0, w, h), Color32::from_rgb(118, 118, 90), Color32::from_rgb(92, 92, 70));
+    hgrad(ui, cv.r(0.0, 0.0, 16.0, h), Color32::from_rgb(62, 70, 82), Color32::from_rgb(48, 55, 66));
+    hgrad(ui, cv.r(w - 16.0, 0.0, w, h), Color32::from_rgb(48, 55, 66), Color32::from_rgb(34, 39, 48));
     ui.painter().rect_filled(cv.r(0.0, 0.0, w, 3.0), 0.0, Color32::BLACK);
     ui.painter().rect_filled(cv.r(0.0, h - 4.0, w, h), 0.0, Color32::from_rgb(30, 30, 30));
     ui.painter().rect_filled(cv.r(30.0, 14.0, w - 30.0, 40.0), 0.0, SLATE);
@@ -1568,7 +1575,7 @@ fn option_menu(ui: &Ui, cv: Cv, w: f32, e: &mut Engine, view: &mut View) {
                             e.song.bank = e.song.banks.len() - 1;
                             view.status = Some("BANK IMPORTED, SEE LIST".into());
                         }
-                        None => view.status = Some("NOT A LINUX-909 BANK FILE".into()),
+                        None => view.status = Some("NOT A LINUX-9009 BANK FILE".into()),
                     }
                     view.tsv_files.clear();
                 }
@@ -1615,18 +1622,18 @@ fn help_window(ui: &Ui, cv: Cv) {
 }
 
 fn about_window(ui: &Ui, cv: Cv, info: &DrawInfo) {
-    let title = Color32::from_rgb(78, 86, 85);
+    let title = Color32::from_rgb(34, 48, 68);
     bold(ui, cv, 70.0, 108.0, "LINUX", 58.0, ORANGE, Align2::LEFT_CENTER);
-    heavy(ui, cv, 300.0, 108.0, "909", 76.0, title, Align2::LEFT_CENTER);
-    spaced(ui, cv, 910.0, 116.0, "RHYTHM COMPOSER", 26.0, 25.0, title);
+    heavy(ui, cv, 300.0, 108.0, "9009", 76.0, title, Align2::LEFT_CENTER);
+    spaced(ui, cv, 910.0, 116.0, "DRUM MACHINE", 26.0, 25.0, title);
     let d = cv.r(70.0, 160.0, 910.0, 196.0);
     lcd(ui, cv, d);
-    ui.painter().text(cv.p(84.0, 178.0), Align2::LEFT_CENTER, format!("VERSION {}   ·   SOFTWARE RHYTHM COMPOSER FOR LINUX", env!("CARGO_PKG_VERSION")), cv.m(15.0), LCD_TEXT);
+    ui.painter().text(cv.p(84.0, 178.0), Align2::LEFT_CENTER, format!("VERSION {}   ·   OPEN-SOURCE DRUM MACHINE FOR LINUX", env!("CARGO_PKG_VERSION")), cv.m(15.0), LCD_TEXT);
     section_bar(ui, cv, 70.0, 910.0, 222.0, "INSIDE");
     let lines = [
         "11 instruments: bass drum, snare, three toms, rim shot, hand clap, two hi-hats, crash and ride",
         "8 variations per pattern · 128 patterns and 128 kits per bank · as many banks as you like",
-        "Analog voices modelled on the original circuits and tuned to recordings of the original",
+        "Analogue voices simulated part by part, checked against measurements of real hardware",
         "Accent, weak beats, flam, sub steps, last step per instrument, shuffle, MIDI in and MIDI learn",
     ];
     for (k, l) in lines.iter().enumerate() {
@@ -1634,8 +1641,8 @@ fn about_window(ui: &Ui, cv: Cv, info: &DrawInfo) {
         text(ui, cv, 104.0, 266.0 + k as f32 * 32.0, l, 15.5, INK, Align2::LEFT_CENTER);
     }
     section_bar(ui, cv, 70.0, 910.0, 404.0, "CREDITS");
-    text(ui, cv, 86.0, 446.0, "Hi-hat and cymbal samples: \"Roland TR-909 Rhythm Composer Samples\", Rob Roy Recordings (1995).", 15.0, INK, Align2::LEFT_CENTER);
-    text(ui, cv, 86.0, 472.0, "A free set, included unchanged together with its TR909SET.TXT. Not for profit.", 15.0, INK, Align2::LEFT_CENTER);
+    text(ui, cv, 86.0, 446.0, "Every sound is synthesised; no recordings are included. GPL-3.0-or-later.", 15.0, INK, Align2::LEFT_CENTER);
+    text(ui, cv, 86.0, 472.0, "Independent software, not affiliated with or endorsed by Roland Corporation.", 15.0, INK, Align2::LEFT_CENTER);
     let st = cv.r(70.0, 510.0, 910.0, 546.0);
     lcd(ui, cv, st);
     let snd = if info.plugin { "VST3 / CLAP PLUG-IN" } else { info.sound.unwrap_or("NO SOUND DEVICE") };
@@ -1660,7 +1667,7 @@ fn subout_window(ui: &Ui, cv: Cv, e: &mut Engine, plugin: bool) {
         led(ui, cv, x, 130.0, on, Color32::from_rgb(240, 30, 30));
         let b = cv.rc(x, 172.0, 48.0, 48.0);
         let r = ui.interact(b, Id::new(("subout", i)), Sense::click());
-        black_button(ui, cv, b, if on { Some(Color32::from_rgb(236, 128, 10)) } else { None }, r.is_pointer_button_down_on());
+        black_button(ui, cv, b, if on { Some(Color32::from_rgb(0, 172, 182)) } else { None }, r.is_pointer_button_down_on());
         if r.clicked() {
             e.song.sub_out[i] = !on;
         }
@@ -1712,7 +1719,7 @@ fn setup_window(ui: &Ui, cv: Cv, e: &mut Engine, info: &DrawInfo) {
     text(ui, cv, 60.0, yy, "FLIP SCROLL DIRECTION", 15.5, INK, Align2::LEFT_CENTER);
     let b = cv.rc(326.0, yy, 44.0, 26.0);
     let r = ui.interact(b, Id::new("flip_wheel"), Sense::click());
-    black_button(ui, cv, b, if e.song.invert_wheel { Some(Color32::from_rgb(236, 128, 10)) } else { None }, r.is_pointer_button_down_on());
+    black_button(ui, cv, b, if e.song.invert_wheel { Some(Color32::from_rgb(0, 172, 182)) } else { None }, r.is_pointer_button_down_on());
     if r.clicked() {
         e.song.invert_wheel = !e.song.invert_wheel;
     }
@@ -1728,7 +1735,7 @@ fn setup_window(ui: &Ui, cv: Cv, e: &mut Engine, info: &DrawInfo) {
     let r = ui.interact(b, Id::new("hw_voicing"), Sense::click());
     let hw = e.song.hardware_voicing;
     let cir = hw && e.song.circuit_voicing;
-    black_button(ui, cv, b, if hw { Some(Color32::from_rgb(236, 128, 10)) } else { None }, r.is_pointer_button_down_on());
+    black_button(ui, cv, b, if hw { Some(Color32::from_rgb(0, 172, 182)) } else { None }, r.is_pointer_button_down_on());
     if r.clicked() {
         // CIRCUIT -> MEASURED -> PLUG-IN -> CIRCUIT
         if cir {
@@ -1746,12 +1753,12 @@ fn setup_window(ui: &Ui, cv: Cv, e: &mut Engine, info: &DrawInfo) {
     let what = if cir {
         "Built part by part: capacitors, VCOs, VCAs, resonators"
     } else if hw {
-        "Measured curves of real 909s played back"
+        "Measured curves of real hardware played back"
     } else {
-        "Drums tuned to recordings of Roland's TR-909 plug-in"
+        "The first versions' drum sound (1.0 - 1.1)"
     };
     text(ui, cv, 496.0, y2, what, 14.5, Color32::from_rgb(80, 80, 80), Align2::LEFT_CENTER);
-    text(ui, cv, 60.0, y2 + 40.0, "Click to switch: CIRCUIT (default), MEASURED (1.2-1.3 sound), PLUG-IN (1.0-1.1 sound). Hats and cymbals are the real ROM sounds.", 13.0, Color32::from_rgb(80, 80, 80), Align2::LEFT_CENTER);
+    text(ui, cv, 60.0, y2 + 40.0, "Click to switch: CIRCUIT (default), MEASURED (1.2-1.3 sound), PLUG-IN (1.0-1.1 sound). Hats and cymbals: see ABOUT.", 13.0, Color32::from_rgb(80, 80, 80), Align2::LEFT_CENTER);
 }
 
 fn grey_button(ui: &Ui, cv: Cv, rect: Rect, pressed: bool) {
@@ -1773,8 +1780,8 @@ fn list_window(ui: &mut Ui, e: &mut Engine, view: &mut View) {
     let cv = Cv { o: rect.min, s: sc };
     let s = sc;
     vgrad(ui, rect, BG_TOP, BG_BOT);
-    hgrad(ui, cv.r(0.0, 0.0, 22.0, 1060.0), Color32::from_rgb(160, 160, 124), Color32::from_rgb(132, 132, 100));
-    hgrad(ui, cv.r(1306.0, 0.0, 1328.0, 1060.0), Color32::from_rgb(118, 118, 90), Color32::from_rgb(92, 92, 70));
+    hgrad(ui, cv.r(0.0, 0.0, 22.0, 1060.0), Color32::from_rgb(62, 70, 82), Color32::from_rgb(48, 55, 66));
+    hgrad(ui, cv.r(1306.0, 0.0, 1328.0, 1060.0), Color32::from_rgb(48, 55, 66), Color32::from_rgb(34, 39, 48));
     ui.painter().rect_filled(cv.r(0.0, 0.0, 1328.0, 3.0), 0.0, Color32::BLACK);
     let nb = e.song.banks.len();
     e.song.bank = e.song.bank.min(nb - 1);
@@ -2001,7 +2008,7 @@ fn list_window(ui: &mut Ui, e: &mut Engine, view: &mut View) {
     }
     // ---- "i": shortcuts ----
     let info_r = cv.rc(134.0, 1010.0, 32.0, 32.0);
-    ui.painter().circle_filled(info_r.center(), 14.0 * s, Color32::from_rgb(90, 98, 97));
+    ui.painter().circle_filled(info_r.center(), 14.0 * s, Color32::from_rgb(44, 60, 82));
     ui.painter().text(info_r.center(), Align2::CENTER_CENTER, "i", cv.f(20.0), Color32::WHITE);
     if ui.interact(info_r, Id::new("mem_info"), Sense::hover()).hovered() {
         let hr = cv.r(18.0, 532.0, 438.0, 994.0);
@@ -2020,7 +2027,7 @@ fn list_window(ui: &mut Ui, e: &mut Engine, view: &mut View) {
             "NEW / DELETE: add or",
             "  remove a bank",
             "SAVE / LOAD: bank files in",
-            "  ~/LINUX-909 Banks",
+            "  ~/LINUX-9009 Banks",
         ];
         for (k, l) in lines.iter().enumerate() {
             ui.painter().text(cv.p(34.0, 556.0 + k as f32 * 30.0), Align2::LEFT_CENTER, l, cv.f(20.0), Color32::from_rgb(176, 176, 176));

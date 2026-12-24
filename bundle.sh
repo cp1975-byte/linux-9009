@@ -3,8 +3,8 @@
 set -e
 cd "$(dirname "$0")"
 cargo build --release
-mkdir -p dist/LINUX-909.vst3/Contents/x86_64-linux
-cp target/release/liblinux909.so dist/LINUX-909.vst3/Contents/x86_64-linux/LINUX-909.so
-cp target/release/liblinux909.so dist/LINUX-909.clap
-cp target/release/linux909 dist/linux909
+mkdir -p dist/LINUX-9009.vst3/Contents/x86_64-linux
+cp target/release/liblinux9009.so dist/LINUX-9009.vst3/Contents/x86_64-linux/LINUX-9009.so
+cp target/release/liblinux9009.so dist/LINUX-9009.clap
+cp target/release/linux9009 dist/linux9009
 echo "Bundles are in $(pwd)/dist"

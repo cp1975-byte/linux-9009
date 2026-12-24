@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// LINUX-909, a 909-style rhythm composer. Copyright (C) 2026 cp1975-byte and contributors.
+// LINUX-9009, an analogue-style drum machine. Copyright (C) 2026 cp1975-byte and contributors.
 
 //! The eleven drum voices. Bass drum, snare, toms, rim shot and clap are modelled like the
 //! analog circuits of the original machine; hi-hats and cymbals imitate its 6-bit sampled
@@ -265,7 +265,7 @@ impl Voice {
         self.smp = [None, None];
         self.smp_pos = 0.0;
         let set = crate::samples::get();
-        let base = (crate::samples::SAMPLE_RATE / sr) as f64;
+        let base = (set.rate / sr) as f64;
         match self.inst {
             CH | OH if p.hw && !set.ch[5].is_empty() && !set.oh[5].is_empty() => {
                 // measured voice model: each hat plays its longest recording (no crossfade between
@@ -405,7 +405,7 @@ impl Voice {
             // like the original plug-in: the open hat gets very short at low DECAY, and the ride
             // is cut at ~0.5 s
             if p.hw && (self.inst == CH || self.inst == OH) {
-                // the VCA envelope measured on a real 909, over the recording's own envelope
+                // the VCA envelope measured on the original hardware, over the recording's own envelope
                 let (target, src) = if self.inst == CH {
                     (curve(&hwt::CH_ENV, p.decay, t), curve(&hwt::HAT_CH_SRC_ENV, 0.0, t))
                 } else {
@@ -454,7 +454,7 @@ impl Voice {
         }
         let out = match self.inst {
             BD if p.hw => {
-                // Measured on a real 909: the pitch curve for this TUNE and the envelope for this DECAY.
+                // Measured on the original hardware: the pitch curve for this TUNE and the envelope for this DECAY.
                 let f = curve(&hwt::BD_PITCH, p.tune, t);
                 self.phase[0] = (self.phase[0] + f / sr).fract();
                 let th = TAU * self.phase[0];
@@ -501,7 +501,7 @@ impl Voice {
                 body * amp * 0.92 + click
             }
             SD if p.hw => {
-                // Measured on a real 909: VCO-1 follows the measured pitch curve, VCO-2 sits at
+                // Measured on the original hardware: VCO-1 follows the measured pitch curve, VCO-2 sits at
                 // ×1.63 (TUNE 0) … ×1.52 (TUNE max) at -9 dB; TONE doesn't touch the drum part.
                 let f1 = curve(&hwt::SD_PITCH, p.tune, t);
                 let f2 = f1 * (1.63 - 0.11 * p.tune);
@@ -543,7 +543,7 @@ impl Voice {
                 ((tone * 1.3 + snap) * 1.0).tanh()
             }
             LT | MT | HT if p.hw => {
-                // Measured on a real 909: the pitch keeps sliding down for a long time; a partial at
+                // Measured on the original hardware: the pitch keeps sliding down for a long time; a partial at
                 // ×1.8 is strong at first (-6 dB) and fades within ~60 ms, one at ×3.35 stays at -20 dB.
                 let (pt, et) = match self.inst {
                     LT => (&hwt::LOWTOM_PITCH, &hwt::LOWTOM_ENV),
@@ -592,7 +592,7 @@ impl Voice {
                 (s * amp + n) * 0.85
             }
             RS if p.hw => {
-                // Measured on a real 909: the bridged-T resonators ring at 224, 479 and 1011 Hz
+                // Measured on the original hardware: the bridged-T resonators ring at 224, 479 and 1011 Hz
                 // (0 / -4 / -10 dB), the lowest one longest (-35 dB at 60 ms, -50 dB at 100 ms).
                 self.phase[0] = (self.phase[0] + 224.0 / sr).fract();
                 self.phase[1] = (self.phase[1] + 479.0 / sr).fract();
@@ -617,7 +617,7 @@ impl Voice {
                 (y * 2.2).tanh() * 0.85
             }
             CP if p.hw => {
-                // Measured on a real 909: four bursts ~10 ms apart (the first one -8 dB), each dying in
+                // Measured on the original hardware: four bursts ~10 ms apart (the first one -8 dB), each dying in
                 // ~2 ms, then the "reverb" tail (-21 dB at 60 ms, -32 dB at 100 ms); noise around 1.1 kHz.
                 let burst = 0.0102;
                 let k = (t / burst) as usize;

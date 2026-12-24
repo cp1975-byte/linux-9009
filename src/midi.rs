@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// LINUX-909, a 909-style rhythm composer. Copyright (C) 2026 cp1975-byte and contributors.
+// LINUX-9009, an analogue-style drum machine. Copyright (C) 2026 cp1975-byte and contributors.
 
 //! MIDI input through the ALSA sequencer, loaded at start (no build-time dependency).
-//! The app shows up as a MIDI client "LINUX-909" and connects itself to every MIDI device;
+//! The app shows up as a MIDI client "LINUX-9009" and connects itself to every MIDI device;
 //! devices plugged in later are picked up within two seconds.
 
-use linux909::engine::Engine;
+use linux9009::engine::Engine;
 use libloading::Library;
 use std::collections::BTreeSet;
 use std::ffi::{c_char, c_int, c_uint, c_void, CString};
@@ -62,7 +62,7 @@ pub fn start(engine: Arc<Mutex<Engine>>) -> bool {
             return;
         }
         nonblock(seq, 1);
-        let name = CString::new("LINUX-909").unwrap();
+        let name = CString::new("LINUX-9009").unwrap();
         set_name(seq, name.as_ptr());
         let pname = CString::new("MIDI In").unwrap();
         let port = create_port(seq, pname.as_ptr(), CAP_WRITE | CAP_SUBS_WRITE, (1 << 1) | (1 << 20));

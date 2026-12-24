@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// LINUX-909, a 909-style rhythm composer. Copyright (C) 2026 cp1975-byte and contributors.
+// LINUX-9009, an analogue-style drum machine. Copyright (C) 2026 cp1975-byte and contributors.
 
 //! File tools from the original's OPTION menu, adapted to a stand-alone app:
 //! "Drag & Drop Pattern as MIDI / Audio" become exports of the shown variation to files,
@@ -10,7 +10,7 @@ use crate::engine::*;
 use std::path::PathBuf;
 
 pub fn exports_folder() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(".")).join("LINUX-909 Exports")
+    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(".")).join("LINUX-9009 Exports")
 }
 
 fn safe(name: &str) -> String {
@@ -220,7 +220,7 @@ fn parse_list(s: &str, out: &mut [f32]) {
 
 pub fn bank_to_tsv(b: &Bank) -> String {
     let mut t = String::new();
-    t.push_str(&format!("LINUX-909 BANK\t{}\n", b.name));
+    t.push_str(&format!("LINUX-9009 BANK\t{}\n", b.name));
     let empty = Pattern::default();
     for (slot, p) in b.patterns.iter().enumerate() {
         if p.name == empty.name && p.vars.iter().all(|v| v.is_empty()) {
@@ -269,7 +269,8 @@ pub fn bank_to_tsv(b: &Bank) -> String {
 pub fn bank_from_tsv(text: &str) -> Option<Bank> {
     let mut lines = text.lines();
     let first = lines.next()?;
-    let name = first.strip_prefix("LINUX-909 BANK\t")?.trim().to_string();
+    // banks saved before 2.0 (when LINUX-9009 was called LINUX-909) start with the old name
+    let name = first.strip_prefix("LINUX-9009 BANK\t").or_else(|| first.strip_prefix("LINUX-909 BANK\t"))?.trim().to_string();
     let mut b = Bank::empty(&name);
     let mut cur: Option<usize> = None;
     for line in lines {
