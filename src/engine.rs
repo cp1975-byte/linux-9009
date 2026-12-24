@@ -283,6 +283,8 @@ pub struct Engine {
     /// the DAW's tempo while it is playing (plug-in only)
     pub host_tempo: Option<f32>,
     host_was_playing: bool,
+    /// the one noise generator of the machine, shared by the voices that use noise
+    noise: Noise,
 }
 
 impl Engine {
@@ -309,6 +311,7 @@ impl Engine {
             midi_note_vars: false,
             host_tempo: None,
             host_was_playing: false,
+            noise: Noise(0x2545_F491),
         }
     }
 
@@ -607,8 +610,10 @@ impl Engine {
                 }
             }
             let (mut a, mut b) = (0.0, 0.0);
+            let shared = self.noise.next();
             for i in 0..NI {
                 if self.voices[i].active() {
+                    self.voices[i].shared_noise = shared;
                     let s = self.voices[i].next();
                     if routed[i] {
                         subs[i].0[n] = soft(s * gl[i] * vol);

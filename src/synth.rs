@@ -59,7 +59,7 @@ impl Biquad {
 
 /// Small fast noise generator.
 #[derive(Clone, Copy)]
-pub struct Noise(u32);
+pub struct Noise(pub u32);
 impl Noise {
     #[inline]
     pub fn next(&mut self) -> f32 {
@@ -116,6 +116,12 @@ pub struct Voice {
     smp_w: f32,
     smp_pos: f64,
     smp_step: f64,
+    /// the machine's one noise source, shared by the snare, clap, bass-drum attack and toms
+    /// (service manual: a single noise generator feeds them all); set by the engine each sample
+    pub shared_noise: f32,
+    /// how far the trigger is above a normal hit (0 = normal, 1 = full TOTAL ACCENT): on the
+    /// hardware the accent voltage drives the envelope circuits, not only the VCA
+    acc: f32,
 }
 
 #[inline]
@@ -172,6 +178,8 @@ impl Voice {
             smp_w: 0.0,
             smp_pos: 0.0,
             smp_step: 1.0,
+            shared_noise: 0.0,
+            acc: 0.0,
         }
     }
 
@@ -189,6 +197,8 @@ impl Voice {
         self.active = true;
         self.t = 0.0;
         self.vel = vel;
+        // a MIDI note at velocity 100 (the calibration level) gives 0.94; full accent ≈ 1.36
+        self.acc = ((vel - 0.94) / 0.42).clamp(0.0, 1.0);
         self.p = p;
         self.env_a = 1.0;
         self.env_b = 1.0;
@@ -362,7 +372,8 @@ impl Voice {
                 // recorded: TUNE mostly lengthens the downward sweep (≈12 ms at 0, 21 ms at
                 // centre, 38 ms at max)
                 let base = 50.0;
-                let sweep = 133.0 + 77.0 * (2.0 * p.tune).min(1.0);
+                // the accent voltage charges the pitch-envelope capacitor higher: a deeper sweep
+                let sweep = (133.0 + 77.0 * (2.0 * p.tune).min(1.0)) * (1.0 + 0.22 * self.acc);
                 let tau_p = 0.012 * (p.tune * 1.15).exp();
                 let f = base + sweep * (-t / tau_p).exp() + 40.0 * (-t / 0.004).exp();
                 self.phase[0] += f / sr;
@@ -379,8 +390,8 @@ impl Voice {
                 let hold = if d < 0.5 { 0.058 + 0.07 * d } else { 0.093 - 0.012 * (d - 0.5) };
                 let amp = if t < hold { 1.0 - 0.25 * t / hold } else { 0.75 * (-(t - hold) / tau).exp() };
                 let click_env = (-t / 0.0025).exp();
-                let n = self.noise.next();
-                let click = self.f1.run(n * 0.8 + if t < 0.0007 { 1.0 } else { 0.0 }) * click_env * p.attack.sqrt() * 1.25;
+                let n = self.shared_noise;
+                let click = self.f1.run(n * 0.8 + if t < 0.0007 { 1.0 } else { 0.0 }) * click_env * p.attack.sqrt() * 1.25 * (1.0 + 0.5 * self.acc);
                 if amp < 0.0003 && t > hold {
                     self.active = false;
                 }
@@ -391,18 +402,18 @@ impl Voice {
                 // the control-voltage generator bends the pitch for ~20 ms after the 2 ms trigger.
                 // Recorded: -20 dB at 0.08 s, -40 dB at 0.21 s, drum tone first, snappy noise tail.
                 let k = 0.65 + 0.7 * p.tune;
-                let bend = if t < 0.002 { 1.0 } else { (-(t - 0.002) / 0.02).exp() };
+                let bend = if t < 0.002 { 1.0 } else { (-(t - 0.002) / 0.02).exp() } * (1.0 + 0.3 * self.acc);
                 let f1 = 176.0 * k * (1.0 + 0.45 * bend);
                 let f2 = 332.0 * k * (1.0 + 0.30 * bend);
                 self.phase[0] = (self.phase[0] + f1 / sr).fract();
                 self.phase[1] = (self.phase[1] + f2 / sr).fract();
                 let tone_env = (-t / (0.024 + 0.01 * (1.0 - p.tone))).exp() * (1.0 + 0.4 * bend);
                 let tone = (tri(self.phase[0]) * 0.85 + tri(self.phase[1]) * 0.5) * tone_env;
-                let n = self.noise.next();
+                let n = self.shared_noise;
                 let lp = self.f1.run(n);
                 let hp = self.f2.run(lp);
                 let noise_env = (-t / (0.035 + 0.045 * p.tone)).exp();
-                let snap = (hp * 1.5 + lp * 0.25) * p.snappy * noise_env;
+                let snap = (hp * 1.5 + lp * 0.25) * p.snappy * noise_env * (1.0 + 0.2 * self.acc);
                 if t > 0.05 && noise_env < 0.0003 && tone_env < 0.0003 {
                     self.active = false;
                 }
@@ -423,13 +434,13 @@ impl Voice {
                 let hold = h50 * (0.35 + 1.3 * d.min(0.5)) + if d > 0.5 { (d - 0.5) * 0.06 } else { 0.0 };
                 let f0 = lo + (hi - lo) * p.tune;
                 let bend = if t < 0.002 { 1.0 } else { (-(t - 0.002) / 0.022).exp() };
-                let f = f0 * (1.0 + 0.4 * bend);
+                let f = f0 * (1.0 + 0.4 * (1.0 + 0.35 * self.acc) * bend);
                 self.phase[0] = (self.phase[0] + f / sr).fract();
                 self.phase[1] = (self.phase[1] + f * 1.5 / sr).fract();
                 let tau = tau0;
                 let amp = if t < hold { 1.0 - 0.2 * t / hold } else { 0.8 * (-(t - hold) / tau).exp() };
                 let s = shape(tri(self.phase[0])) + 0.12 * tri(self.phase[1]) * (-t / 0.03).exp();
-                let n = self.f1.run(self.noise.next()) * (-t / 0.015).exp() * 0.2;
+                let n = self.f1.run(self.shared_noise) * (-t / 0.015).exp() * 0.2;
                 if amp < 0.0003 && t > hold {
                     self.active = false;
                 }
@@ -457,7 +468,7 @@ impl Voice {
                     let tt = t - burst * 3.0;
                     ((-tt / 0.006).exp() * 0.9, (-tt / 0.08).exp() * 0.08)
                 };
-                let n = self.noise.next();
+                let n = self.shared_noise;
                 let y = self.f2.run(self.f1.run(n)) * env + self.f3.run(n) * tail * 1.6;
                 if t > 0.8 {
                     self.active = false;
@@ -515,6 +526,13 @@ impl Voice {
             self.active = false;
         }
         self.t += dt;
-        out * self.vel * if self.hold < 0.0 { self.env_a } else { 1.0 }
+        let y = out * self.vel * if self.hold < 0.0 { self.env_a } else { 1.0 };
+        // the transistor VCAs start to saturate when an accent drives them hard
+        if self.acc > 0.0 {
+            let k = 0.5 * self.acc;
+            y * (1.0 - k) + y.tanh() * k
+        } else {
+            y
+        }
     }
 }
