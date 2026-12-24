@@ -23,6 +23,13 @@ here only to describe what the software is modelled on.
 
 ## What's new
 
+### 1.3.1
+
+- **The hi-hats sound natural again.** The recordings they played from had been cut short by the sampler that made
+  them. So the closed hat stayed loud and then stopped dead, and blending two recordings made it sound phasey.
+  Both hats now play from one recording, the longest, and follow the decay envelopes measured on a real 909: they
+  fade out smoothly at every DECAY setting. Their brightness and level against the drums now match that unit.
+
 ### 1.3.0
 
 - **Tested in a real DAW.** REAPER loads the VST3 plug-in with all 24 outputs and opens its window. It plays along with

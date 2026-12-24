@@ -259,6 +259,13 @@ impl Voice {
         let set = crate::samples::get();
         let base = (crate::samples::SAMPLE_RATE / sr) as f64;
         match self.inst {
+            CH | OH if p.hw && !set.oh[5].is_empty() => {
+                // measured voice model: one sound for both hats (the longest recording, as the ROM
+                // plays it), shaped by the real 909's decay envelopes in next()
+                self.smp = [Some(set.oh[5].as_slice()), None];
+                self.smp_w = 0.0;
+                self.smp_step = base;
+            }
             CH | OH => {
                 let v = if self.inst == CH { &set.ch } else { &set.oh };
                 let x = (p.decay * 5.0).clamp(0.0, 5.0);
@@ -309,7 +316,8 @@ impl Voice {
             CH | OH => {
                 self.f1 = Biquad::new(FType::High, 7200.0, 0.8, sr);
                 self.f2 = Biquad::new(FType::Band, 10500.0, 0.9, sr);
-                self.f3 = Biquad::new(FType::High, 5500.0, 0.7, sr);
+                // measured voice model: the real closed hat is a little darker than the recording it plays from
+                self.f3 = if p.hw { Biquad::new(FType::Low, if self.inst == CH { 12500.0 } else { 15500.0 }, 0.6, sr) } else { Biquad::new(FType::High, 5500.0, 0.7, sr) };
             }
             CC => {
                 let k = cym_rate(p.tune, 0.75, 1.47);
@@ -387,7 +395,22 @@ impl Voice {
             let mut v = va.unwrap_or(0.0) * (1.0 - w) + vb.unwrap_or(0.0) * w;
             // like the original plug-in: the open hat gets very short at low DECAY, and the ride
             // is cut at ~0.5 s
-            if self.inst == OH {
+            if p.hw && (self.inst == CH || self.inst == OH) {
+                // the VCA envelope measured on a real 909, over the recording's own envelope
+                let target = if self.inst == CH {
+                    curve(&hwt::CH_ENV, p.decay, t)
+                } else {
+                    // only DECAY max was measured on the open hat: lower DECAY plays the same curve faster
+                    curve(&hwt::OH_ENV, 0.0, t * 2.5f32.powf(1.0 - p.decay))
+                };
+                if target < -85.0 {
+                    self.active = false;
+                    return 0.0;
+                }
+                let g = db((target - curve(&hwt::HAT_SRC_ENV, 0.0, t)).min(6.0));
+                let left = (a.len() as f64 - self.smp_pos) / self.smp_step / sr as f64;
+                v = self.f3.run(v) * g * (left as f32 / 0.02).min(1.0);
+            } else if self.inst == OH {
                 v *= (-t / (0.01 * (8.74 * p.decay).exp())).exp();
             } else if self.inst == RC {
                 let end = 0.5;

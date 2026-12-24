@@ -180,5 +180,34 @@ for k in KN:
     lv.append(20 * math.log10(max(abs(v) for v in h[:int(0.06 * sr)]) / max(abs(v) for v in x[:int(0.06 * sr)]) + 1e-9))
 src.append("/// snare: noise peak (above 1.5 kHz) against the whole sound, dB, for SNAPPY 0..100 %\n"
            "pub const SD_SNAPPY_DB: [f32; 5] = [" + ", ".join(f"{v:.2f}" for v in lv) + "];\n")
-open(out, 'w').write("\n".join(src))
+# hi-hats: the decay envelopes of the real one (closed: every DECAY position; open: DECAY max), and the
+# envelope of the sample they are played from (Rob Roy's open hat at DECAY max, the longest recording)
+NH = 104  # 0 .. 0.515 s
+
+
+def hat_env(x, sr):
+    w = int(0.006 * sr); e = []
+    for k in range(NH):
+        a = int(k * STEP * sr); seg = x[a:a + w]
+        m = max((abs(v) for v in seg), default=0.0)
+        e.append(20 * math.log10(m + 1e-12))
+    top = max(e[:4]); e = [max(v - top, -90.0) for v in e]
+    # below the recording's noise floor: keep falling at the last slope
+    cut = next((i for i in range(len(e)) if e[i] < -55), None)
+    if cut is not None and cut > 3:
+        slope = min((e[cut] - e[cut - 3]) / 3, -0.5)
+        for i in range(cut, NH):
+            e[i] = max(e[cut] + slope * (i - cut), -90.0)
+    return [round(v, 2) for v in e]
+
+
+print("hi-hats", file=sys.stderr)
+src.append("/// closed hi-hat envelope (dB) for DECAY 0, 25, 50, 75, 100 %, every 5 ms to 0.515 s")
+src.append(table("CH_ENV", [hat_env(*read(f(f"ClosedHat/ClosedHat909-decay{k:03d}.wav"))) for k in KN]))
+src.append("/// open hi-hat envelope (dB) at DECAY 100 %")
+src.append(table("OH_ENV", [hat_env(*read(f("OpenHat/OpenHat-accent000-decay100.wav")))]))
+here = os.path.dirname(os.path.abspath(__file__))
+src.append("/// envelope of the sample the hats are played from (assets/rob-roy-909/HHODA.WAV)")
+src.append(table("HAT_SRC_ENV", [hat_env(*read(os.path.join(here, "..", "assets", "rob-roy-909", "HHODA.WAV"), 1))]))
+open(out, 'w').write("// SPDX-License-Identifier: GPL-3.0-or-later\n\n" + "\n".join(src))
 print("written", out, file=sys.stderr)

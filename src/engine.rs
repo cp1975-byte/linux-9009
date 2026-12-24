@@ -285,8 +285,8 @@ const HW_ACCENT_DB: [f32; 6] = [0.0, 1.1, 2.3, 4.0, 5.6, 6.3];
 const HW_ACCENT_SCALE: [f32; NI] = [1.06, 0.97, 1.1, 1.1, 1.1, 0.67, 0.79, 1.1, 1.1, 1.25, 1.25];
 
 /// Measured voicing: the instruments' levels against the bass drum as on a real 909 (dB → gain):
-/// BD 0, SD +1.0, LT -1.1, MT -2.3, HT -1.0, RS -0.3, CP +5.7, CH +8.0, OH +2.6, CC +1.3, RC -1.7 dB.
-const HW_TRIM: [f32; NI] = [1.0, 1.122, 0.881, 0.767, 0.891, 0.967, 1.93, 2.512, 1.349, 1.161, 0.822];
+/// BD 0, SD +1.0, LT -1.1, MT -2.3, HT -1.0, RS -0.3, CP +5.7, CH +13.4, OH +5.7, CC +1.3, RC -1.7 dB.
+const HW_TRIM: [f32; NI] = [1.0, 1.122, 0.881, 0.767, 0.891, 0.967, 1.93, 4.67, 1.93, 1.161, 0.822];
 
 fn hw_accent_gain(a: f32, inst: usize) -> f32 {
     let x = a.clamp(0.0, 1.0) * 5.0;
