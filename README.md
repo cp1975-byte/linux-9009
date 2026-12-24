@@ -21,6 +21,27 @@ here only to describe what the software is modelled on.
 
 </details>
 
+## What's new
+
+### 1.1.0
+
+- **The voices now interact the way the hardware's do.** As on the machine, one noise generator feeds the snare,
+  the clap, the bass drum's attack and the toms. So noise played together adds up as it does on the real unit.
+- **Accent works on the circuits, not only on the volume.** On the hardware the accent voltage drives the envelope
+  circuits. Accented hits now get a deeper pitch sweep on the bass drum, snare and toms, more attack click, more snappy
+  noise, and a little saturation in the voice amplifiers. Normal hits sound the same as in 1.0.0.
+- **Open source, stated clearly.** Every source file carries the GPL licence notice, and there is a
+  [CONTRIBUTING.md](CONTRIBUTING.md) guide. `cargo build --no-default-features` builds a version made only of GPL code,
+  with synthesised hi-hats and cymbals.
+
+### 1.0.0
+
+- First release: a VST3 + CLAP plug-in and a stand-alone app.
+- 11 voices; variations A–H; accent, flam, sub steps and shuffle.
+- Follows the DAW's tempo and bars, with 11 stereo sub outputs, MIDI learn and MIDI/WAV export.
+- The panel-style OPTION, HELP, ABOUT, SUB OUTPUT and SETUP windows.
+- The CLASSICS bank of 24 well-known 909 grooves.
+
 ## Install
 
 Download a package from the [latest release](https://github.com/cp1975-byte/linux-909/releases/latest):
