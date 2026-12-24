@@ -191,7 +191,7 @@ const HW_TOM: f32 = 0.85;
 
 /// SNAPPY → noise level of the measured snare (0 at 0 %, like the real one).
 fn hw_snappy(s: f32) -> f32 {
-    0.5 * s.clamp(0.0, 1.0)
+    0.36 * s.clamp(0.0, 1.0)
 }
 
 const METAL: [f32; 6] = [205.3, 304.4, 369.6, 522.7, 540.0, 800.0];
@@ -292,7 +292,7 @@ impl Voice {
                 // measured on the real one: low TONE gives a shorter but brighter noise
                 let tone_f = if p.hw { 12000.0 - 9000.0 * p.tone } else { 3500.0 + 7000.0 * p.tone };
                 self.f1 = Biquad::new(FType::Low, tone_f, 0.6, sr);
-                self.f2 = Biquad::new(FType::High, 900.0, 0.6, sr);
+                self.f2 = Biquad::new(FType::High, if p.hw { 1300.0 } else { 900.0 }, 0.6, sr);
             }
             LT | MT | HT => {
                 self.f1 = Biquad::new(FType::Low, 1600.0, 0.7, sr);
@@ -421,7 +421,7 @@ impl Voice {
                 // measured: ATTACK adds a click of about 1 ms (+1.2 dB at 50 %, +4.2 dB at 100 %)
                 let click_env = (-t / 0.0006).exp();
                 let n = self.shared_noise;
-                let click = self.f1.run(n * 0.8 + if t < 0.0005 { 1.0 } else { 0.0 }) * click_env * p.attack.powf(1.2) * HW_CLICK;
+                let click = self.f1.run(n * 0.8 + if t < 0.0005 { 1.0 } else { 0.0 }) * click_env * p.attack.powf(0.8) * HW_CLICK;
                 if t > 0.1 && e < -90.0 {
                     self.active = false;
                 }
@@ -554,7 +554,7 @@ impl Voice {
                 self.phase[0] = (self.phase[0] + 224.0 / sr).fract();
                 self.phase[1] = (self.phase[1] + 479.0 / sr).fract();
                 self.phase[2] = (self.phase[2] + 1011.0 / sr).fract();
-                let s = (TAU * self.phase[0]).sin() * (-t / 0.0105).exp() + (TAU * self.phase[1]).sin() * 0.75 * (-t / 0.006).exp() + (TAU * self.phase[2]).sin() * 0.5 * (-t / 0.004).exp();
+                let s = (TAU * self.phase[0]).sin() * ((-t / 0.0105).exp() + 0.14 * (-t / 0.026).exp()) + (TAU * self.phase[1]).sin() * 0.75 * (-t / 0.006).exp() + (TAU * self.phase[2]).sin() * 0.5 * (-t / 0.004).exp();
                 let y = self.f2.run(s);
                 if t > 0.18 {
                     self.active = false;

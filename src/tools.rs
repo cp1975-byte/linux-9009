@@ -178,7 +178,7 @@ pub fn export_variation(song: &Song, var: usize, audio: bool) -> Result<String, 
 
 // ---------------- bank as TSV ----------------
 
-fn step_char(s: &Step) -> char {
+pub(crate) fn step_char(s: &Step) -> char {
     if !s.on {
         return '.';
     }
@@ -192,7 +192,7 @@ fn step_char(s: &Step) -> char {
     }
 }
 
-fn char_step(c: char) -> Step {
+pub(crate) fn char_step(c: char) -> Step {
     match c {
         'x' => Step { on: true, ..Default::default() },
         'w' => Step { on: true, weak: true, ..Default::default() },

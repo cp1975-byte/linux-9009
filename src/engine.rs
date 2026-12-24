@@ -22,6 +22,44 @@ pub const SHORT_NAMES: [&str; NI] = ["BD", "SD", "LT", "MT", "HT", "RS", "CP", "
 pub const SCALE_PER_QUARTER: [f64; 4] = [4.0, 3.0, 8.0, 6.0];
 pub const SCALE_NAMES: [&str; 4] = ["1/16", "1/8 TRIPLET", "1/32", "1/16 TRIPLET"];
 /// FLAM TYPE 1..9: 0 ms, then 20..48 ms in 4 ms steps.
+mod rows_serde {
+    use super::{Step, NROWS};
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S: Serializer>(rows: &Vec<[Step; 16]>, s: S) -> Result<S::Ok, S::Error> {
+        if rows.iter().all(|r| r.iter().all(|st| !st.on)) {
+            return Vec::<String>::new().serialize(s);
+        }
+        let v: Vec<String> = rows.iter().map(|r| r.iter().map(crate::tools::step_char).collect()).collect();
+        v.serialize(s)
+    }
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Rows {
+        Text(Vec<String>),
+        Full(Vec<[Step; 16]>),
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<[Step; 16]>, D::Error> {
+        let mut v = match Rows::deserialize(d)? {
+            Rows::Full(v) => v,
+            Rows::Text(v) => v
+                .iter()
+                .map(|s| {
+                    let mut r = [Step::default(); 16];
+                    for (i, c) in s.chars().take(16).enumerate() {
+                        r[i] = crate::tools::char_step(c);
+                    }
+                    r
+                })
+                .collect(),
+        };
+        v.resize(NROWS, [Step::default(); 16]);
+        Ok(v)
+    }
+}
+
 pub fn flam_ms(t: u8) -> f64 {
     if t == 0 {
         0.0
@@ -41,6 +79,8 @@ pub struct Step {
 
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
 pub struct Variation {
+    /// saved compactly: one 16-character row per instrument (as in bank files); an empty variation saves nothing
+    #[serde(with = "rows_serde")]
     pub steps: Vec<[Step; 16]>,
     pub last: [u8; NROWS],
 }
@@ -245,8 +285,8 @@ const HW_ACCENT_DB: [f32; 6] = [0.0, 1.1, 2.3, 4.0, 5.6, 6.3];
 const HW_ACCENT_SCALE: [f32; NI] = [1.06, 0.97, 1.1, 1.1, 1.1, 0.67, 0.79, 1.1, 1.1, 1.25, 1.25];
 
 /// Measured voicing: the instruments' levels against the bass drum as on a real 909 (dB → gain):
-/// BD 0, SD +0.5, LT -1.1, MT -2.3, HT -1.0, RS +0.9, CP +5.7, CH +8.0, OH +2.6, CC +1.3, RC -1.7 dB.
-const HW_TRIM: [f32; NI] = [1.0, 1.059, 0.881, 0.767, 0.891, 1.11, 1.93, 2.512, 1.349, 1.161, 0.822];
+/// BD 0, SD +1.0, LT -1.1, MT -2.3, HT -1.0, RS -0.3, CP +5.7, CH +8.0, OH +2.6, CC +1.3, RC -1.7 dB.
+const HW_TRIM: [f32; NI] = [1.0, 1.122, 0.881, 0.767, 0.891, 0.967, 1.93, 2.512, 1.349, 1.161, 0.822];
 
 fn hw_accent_gain(a: f32, inst: usize) -> f32 {
     let x = a.clamp(0.0, 1.0) * 5.0;
@@ -556,7 +596,9 @@ impl Engine {
             // shuffle delays every second step
             let mut at = start;
             if s % 2 == 1 {
-                at += step_len * 0.5 * (self.song.shuffle * pat.shuffle[i]) as f64;
+                // the real 909 has 7 shuffle positions, 2 of its 24 clocks per 16th each (measured)
+                let sh = if self.song.hardware_voicing { (self.song.shuffle * 6.0).round() / 6.0 } else { self.song.shuffle };
+                at += step_len * 0.5 * (sh * pat.shuffle[i]) as f64;
             }
             if st.sub > 0 {
                 let n = st.sub as usize + 1;
@@ -565,7 +607,7 @@ impl Engine {
                 }
             } else if st.flam {
                 let gap = flam_ms(pat.flam_type) * self.sr as f64 / 1000.0;
-                new_events.push((at, i, vel * 0.6));
+                new_events.push((at, i, vel * if self.song.hardware_voicing { 0.5 } else { 0.6 }));
                 new_events.push((at + gap, i, vel));
             } else {
                 new_events.push((at, i, vel));
@@ -1087,6 +1129,21 @@ mod tests {
         e.render(&mut l, &mut r, &mut subs);
         assert!(l.iter().all(|v| v.abs() < 1e-6));
         assert!(subs[BD].0.iter().any(|v| v.abs() > 0.01));
+    }
+
+    #[test]
+    fn song_saves_small_and_reads_back() {
+        let mut song = Song::default();
+        song.pattern.vars[2].steps[5][7] = Step { on: true, weak: true, sub: 2, ..Default::default() };
+        let text = serde_json::to_string(&song).unwrap();
+        assert!(text.len() < 400_000, "saved song is {} bytes", text.len());
+        let back: Song = serde_json::from_str(&text).unwrap();
+        assert!(back.pattern.vars == song.pattern.vars);
+        assert!(back.banks[1].patterns[3].vars == song.banks[1].patterns[3].vars);
+        // a song saved by 1.0 – 1.2 (steps as objects) still opens
+        let old = r#"{"steps":[[{"on":true,"weak":false,"flam":false,"sub":0},{"on":false,"weak":false,"flam":false,"sub":0},{"on":false,"weak":false,"flam":false,"sub":0},{"on":false,"weak":false,"flam":false,"sub":0},{"on":false,"weak":false,"flam":false,"sub":0},{"on":false,"weak":false,"flam":false,"sub":0},{"on":false,"weak":false,"flam":false,"sub":0},{"on":false,"weak":false,"flam":false,"sub":0},{"on":false,"weak":false,"flam":false,"sub":0},{"on":false,"weak":false,"flam":false,"sub":0},{"on":false,"weak":false,"flam":false,"sub":0},{"on":false,"weak":false,"flam":false,"sub":0},{"on":false,"weak":false,"flam":false,"sub":0},{"on":false,"weak":false,"flam":false,"sub":0},{"on":false,"weak":false,"flam":false,"sub":0},{"on":false,"weak":false,"flam":false,"sub":0}]],"last":[16,16,16,16,16,16,16,16,16,16,16,16]}"#;
+        let v: Variation = serde_json::from_str(old).unwrap();
+        assert!(v.steps[0][0].on && v.steps.len() == NROWS);
     }
 
     #[test]

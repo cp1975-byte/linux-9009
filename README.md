@@ -23,6 +23,22 @@ here only to describe what the software is modelled on.
 
 ## What's new
 
+### 1.3.0
+
+- **Tested in a real DAW.** REAPER loads the VST3 plug-in with all 24 outputs and opens its window. It plays along with
+  the timeline, renders, and reopens the saved project with exactly the same sound.
+- **Much smaller DAW projects.** The plug-in's saved state went from about 31 MB to 0.4 MB, because patterns are now
+  stored as short step rows. Songs and projects saved by earlier versions still open.
+- **Shuffle like the real 909** (measured voice model): 7 positions, each one 2 of the machine's 24 clocks per 16th
+  later, measured on a real unit at 112 BPM.
+- **Flams like the real 909:** the gaps (20–47 ms) were checked against a real unit, and the first, softer hit is
+  6 dB down.
+- **Closer to the real unit:**
+  - the bass drum's ATTACK click is stronger when ATTACK is at half
+  - the snare's noise attack is softer and brighter (SNAPPY)
+  - the rim shot rings a little longer
+  - the snare and rim-shot levels are slightly retuned
+
 ### 1.2.0
 
 - **The drums are now measured on real 909s.** The bass drum, snare, toms, rim shot and hand clap were compared
