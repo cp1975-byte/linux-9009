@@ -14,9 +14,11 @@
 //! - crash `crash-0.wav` … `crash-5.wav` (TUNE)
 //! - ride `ride-0.wav` … `ride-5.wav` (TUNE)
 //!
-//! A set laid out with the 1995 "HHCD0 … HHCDA / HHOD / CSHD / RIDED" file names is read as well.
+//! A set with the 1995 "hhcd0 … hhcda / hhod / cshd / rided" file names is read as well, as it
+//! comes (any case, files loose or in subfolders): just unpack it into that folder.
 //! The files are read once, when the first engine starts (never on the audio thread).
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
@@ -75,12 +77,37 @@ pub fn folder() -> Option<PathBuf> {
         .map(|d| d.join("linux9009").join("hat-samples"))
 }
 
+/// Every WAV file in the folder and up to two levels of subfolders, by lower-case name (so a set
+/// unpacked as-is works, whatever the case of its names or its folder layout).
+fn index(dir: &PathBuf) -> HashMap<String, PathBuf> {
+    fn walk(d: &std::path::Path, depth: u32, out: &mut HashMap<String, PathBuf>) {
+        let Ok(rd) = std::fs::read_dir(d) else { return };
+        for e in rd.flatten() {
+            let p = e.path();
+            let name = e.file_name().to_string_lossy().to_lowercase();
+            if name.starts_with('.') || name == "__macosx" {
+                continue;
+            }
+            if p.is_dir() {
+                if depth < 2 {
+                    walk(&p, depth + 1, out);
+                }
+            } else if name.ends_with(".wav") {
+                out.entry(name).or_insert(p);
+            }
+        }
+    }
+    let mut out = HashMap::new();
+    walk(dir, 0, &mut out);
+    out
+}
+
 /// Six recordings of one sound, or six empty ones if any is missing.
-fn six(dir: &PathBuf, name: &str, old: &str, rate: &mut f32) -> Vec<Vec<f32>> {
+fn six(files: &HashMap<String, PathBuf>, name: &str, old: &str, rate: &mut f32) -> Vec<Vec<f32>> {
     let mut out = Vec::new();
-    for (k, o) in "02468A".chars().enumerate() {
-        let tries = [dir.join(format!("{name}-{k}.wav")), dir.join(format!("{old}{o}.WAV")), dir.join(format!("{old}{o}.wav"))];
-        match tries.iter().find_map(|p| std::fs::read(p).ok()).and_then(|b| parse_wav(&b)) {
+    for (k, o) in "02468a".chars().enumerate() {
+        let tries = [format!("{name}-{k}.wav"), format!("{old}{o}.wav")];
+        match tries.iter().filter_map(|n| files.get(n)).find_map(|p| std::fs::read(p).ok()).and_then(|b| parse_wav(&b)) {
             Some((x, r)) => {
                 *rate = r;
                 out.push(x);
@@ -97,13 +124,16 @@ pub fn get() -> &'static Set {
     SET.get_or_init(|| {
         let mut rate = 44_100.0;
         match folder().filter(|d| d.is_dir()) {
-            Some(d) => Set {
-                ch: six(&d, "ch", "HHCD", &mut rate),
-                oh: six(&d, "oh", "HHOD", &mut rate),
-                cc: six(&d, "crash", "CSHD", &mut rate),
-                rc: six(&d, "ride", "RIDED", &mut rate),
-                rate,
-            },
+            Some(d) => {
+                let f = index(&d);
+                Set {
+                    ch: six(&f, "ch", "hhcd", &mut rate),
+                    oh: six(&f, "oh", "hhod", &mut rate),
+                    cc: six(&f, "crash", "cshd", &mut rate),
+                    rc: six(&f, "ride", "rided", &mut rate),
+                    rate,
+                }
+            }
             None => {
                 let none = || vec![Vec::new(); 6];
                 Set { ch: none(), oh: none(), cc: none(), rc: none(), rate }

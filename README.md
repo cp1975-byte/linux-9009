@@ -23,6 +23,12 @@ endorsed by Roland Corporation.
 
 ## What's new
 
+### 2.0.1
+
+- **Your own hi-hat and cymbal recordings are found more easily.** File names in any case (`hhcd0.wav` or
+  `HHCD0.WAV`) are read, and so are files in subfolders, so a sample set unpacked as it comes just works. Checked
+  with the 1995 set unpacked into a subfolder, together with the extra files a Mac adds to archives.
+
 ### 2.0.0
 
 - **New name: LINUX-9009** (it was LINUX-909), with a new look: a blue-grey panel with teal and navy, and the
@@ -205,4 +211,8 @@ LINUX-9009 comes with no recordings. If you have hi-hat and cymbal recordings yo
 - `crash-0.wav` … `crash-5.wav`: crash (TUNE)
 - `ride-0.wav` … `ride-5.wav`: ride (TUNE)
 
-They are read when the app or plug-in starts. Whether you may use a given recording is up to its terms.
+A free sample set from 1995 that uses the names `hhcd0` … `hhcda`, `hhod…`, `cshd…` and `rided…` also works: unpack it
+into that folder as it comes. Upper or lower case, and files in subfolders, are fine.
+
+They are read when the app or plug-in starts. Whether you may use a given recording is up to its terms. That set, for
+example, is free for non-profit use only.
