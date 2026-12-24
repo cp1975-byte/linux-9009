@@ -23,6 +23,13 @@ here only to describe what the software is modelled on.
 
 ## What's new
 
+### 1.3.2
+
+- **The open hi-hat rings like an open hi-hat again.** In 1.3.1 both hats played the same recording and the open
+  one was cut almost as short as the closed one at the default DECAY. Now each hat plays its own recording, as the
+  real machine plays two different sounds from its memory chips, and the open hat's DECAY knob follows six
+  positions measured on a real 909: at the default setting it rings about four times longer than the closed hat.
+
 ### 1.3.1
 
 - **The hi-hats sound natural again.** The recordings they played from had been cut short by the sampler that made

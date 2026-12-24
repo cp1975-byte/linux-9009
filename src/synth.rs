@@ -259,10 +259,11 @@ impl Voice {
         let set = crate::samples::get();
         let base = (crate::samples::SAMPLE_RATE / sr) as f64;
         match self.inst {
-            CH | OH if p.hw && !set.oh[5].is_empty() => {
-                // measured voice model: one sound for both hats (the longest recording, as the ROM
-                // plays it), shaped by the real 909's decay envelopes in next()
-                self.smp = [Some(set.oh[5].as_slice()), None];
+            CH | OH if p.hw && !set.ch[5].is_empty() && !set.oh[5].is_empty() => {
+                // measured voice model: each hat plays its longest recording (no crossfade between
+                // two recordings, which phased), shaped by real 909 decay envelopes in next()
+                let v = if self.inst == CH { &set.ch[5] } else { &set.oh[5] };
+                self.smp = [Some(v.as_slice()), None];
                 self.smp_w = 0.0;
                 self.smp_step = base;
             }
@@ -317,7 +318,7 @@ impl Voice {
                 self.f1 = Biquad::new(FType::High, 7200.0, 0.8, sr);
                 self.f2 = Biquad::new(FType::Band, 10500.0, 0.9, sr);
                 // measured voice model: the real closed hat is a little darker than the recording it plays from
-                self.f3 = if p.hw { Biquad::new(FType::Low, if self.inst == CH { 12500.0 } else { 15500.0 }, 0.6, sr) } else { Biquad::new(FType::High, 5500.0, 0.7, sr) };
+                self.f3 = if p.hw { Biquad::new(FType::Low, if self.inst == CH { 15500.0 } else { 15500.0 }, 0.6, sr) } else { Biquad::new(FType::High, 5500.0, 0.7, sr) };
             }
             CC => {
                 let k = cym_rate(p.tune, 0.75, 1.47);
@@ -397,17 +398,16 @@ impl Voice {
             // is cut at ~0.5 s
             if p.hw && (self.inst == CH || self.inst == OH) {
                 // the VCA envelope measured on a real 909, over the recording's own envelope
-                let target = if self.inst == CH {
-                    curve(&hwt::CH_ENV, p.decay, t)
+                let (target, src) = if self.inst == CH {
+                    (curve(&hwt::CH_ENV, p.decay, t), curve(&hwt::HAT_CH_SRC_ENV, 0.0, t))
                 } else {
-                    // only DECAY max was measured on the open hat: lower DECAY plays the same curve faster
-                    curve(&hwt::OH_ENV, 0.0, t * 2.5f32.powf(1.0 - p.decay))
+                    (curve(&hwt::OH_ENV, p.decay, t), curve(&hwt::HAT_SRC_ENV, 0.0, t))
                 };
                 if target < -85.0 {
                     self.active = false;
                     return 0.0;
                 }
-                let g = db((target - curve(&hwt::HAT_SRC_ENV, 0.0, t)).min(6.0));
+                let g = db((target - src).min(6.0));
                 let left = (a.len() as f64 - self.smp_pos) / self.smp_step / sr as f64;
                 v = self.f3.run(v) * g * (left as f32 / 0.02).min(1.0);
             } else if self.inst == OH {

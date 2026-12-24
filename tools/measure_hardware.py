@@ -180,8 +180,8 @@ for k in KN:
     lv.append(20 * math.log10(max(abs(v) for v in h[:int(0.06 * sr)]) / max(abs(v) for v in x[:int(0.06 * sr)]) + 1e-9))
 src.append("/// snare: noise peak (above 1.5 kHz) against the whole sound, dB, for SNAPPY 0..100 %\n"
            "pub const SD_SNAPPY_DB: [f32; 5] = [" + ", ".join(f"{v:.2f}" for v in lv) + "];\n")
-# hi-hats: the decay envelopes of the real one (closed: every DECAY position; open: DECAY max), and the
-# envelope of the sample they are played from (Rob Roy's open hat at DECAY max, the longest recording)
+# hi-hats: the decay envelopes of real ones (closed: every DECAY position of the measured unit; open: six
+# DECAY positions of Rob Roy's unit), and the envelopes of the samples each hat is played from
 NH = 104  # 0 .. 0.515 s
 
 
@@ -204,10 +204,14 @@ def hat_env(x, sr):
 print("hi-hats", file=sys.stderr)
 src.append("/// closed hi-hat envelope (dB) for DECAY 0, 25, 50, 75, 100 %, every 5 ms to 0.515 s")
 src.append(table("CH_ENV", [hat_env(*read(f(f"ClosedHat/ClosedHat909-decay{k:03d}.wav"))) for k in KN]))
-src.append("/// open hi-hat envelope (dB) at DECAY 100 %")
-src.append(table("OH_ENV", [hat_env(*read(f("OpenHat/OpenHat-accent000-decay100.wav")))]))
 here = os.path.dirname(os.path.abspath(__file__))
-src.append("/// envelope of the sample the hats are played from (assets/rob-roy-909/HHODA.WAV)")
-src.append(table("HAT_SRC_ENV", [hat_env(*read(os.path.join(here, "..", "assets", "rob-roy-909", "HHODA.WAV"), 1))]))
+rr = lambda n: read(os.path.join(here, "..", "assets", "rob-roy-909", n + ".WAV"), 1)
+# the open hat's DECAY knob, measured at six positions on Rob Roy's 909 (HHOD0 .. HHODA)
+src.append("/// open hi-hat envelope (dB) for DECAY 0, 20, 40, 60, 80, 100 % (Rob Roy's HHOD0..HHODA)")
+src.append(table("OH_ENV", [hat_env(*rr(f"HHOD{k}")) for k in "02468A"]))
+src.append("/// envelope of the sample the open hat is played from (HHODA.WAV)")
+src.append(table("HAT_SRC_ENV", [hat_env(*rr("HHODA"))]))
+src.append("/// envelope of the sample the closed hat is played from (HHCDA.WAV)")
+src.append(table("HAT_CH_SRC_ENV", [hat_env(*rr("HHCDA"))]))
 open(out, 'w').write("// SPDX-License-Identifier: GPL-3.0-or-later\n\n" + "\n".join(src))
 print("written", out, file=sys.stderr)
