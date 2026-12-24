@@ -230,6 +230,29 @@ pub struct Song {
     /// OPTION > Optimize for Lower CPU Usage (redraw the panel less often)
     #[serde(default)]
     pub low_cpu: bool,
+    /// SETUP > VOICE MODEL: true = measured on real 909s (default), false = tuned to Roland's plug-in
+    #[serde(default = "yes")]
+    pub hardware_voicing: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// Accent boost measured on a real 909 (level of the first 50 ms, dB) for TOTAL ACCENT 0, 20 … 100 %,
+/// and how strongly each instrument follows it (BD SD LT MT HT RS CP CH OH CC RC).
+const HW_ACCENT_DB: [f32; 6] = [0.0, 1.1, 2.3, 4.0, 5.6, 6.3];
+const HW_ACCENT_SCALE: [f32; NI] = [1.06, 0.97, 1.1, 1.1, 1.1, 0.67, 0.79, 1.1, 1.1, 1.25, 1.25];
+
+/// Measured voicing: the instruments' levels against the bass drum as on a real 909 (dB → gain):
+/// BD 0, SD +0.5, LT -1.1, MT -2.3, HT -1.0, RS +0.9, CP +5.7, CH +8.0, OH +2.6, CC +1.3, RC -1.7 dB.
+const HW_TRIM: [f32; NI] = [1.0, 1.059, 0.881, 0.767, 0.891, 1.11, 1.93, 2.512, 1.349, 1.161, 0.822];
+
+fn hw_accent_gain(a: f32, inst: usize) -> f32 {
+    let x = a.clamp(0.0, 1.0) * 5.0;
+    let i = (x.floor() as usize).min(4);
+    let db = HW_ACCENT_DB[i] + (HW_ACCENT_DB[i + 1] - HW_ACCENT_DB[i]) * (x - i as f32);
+    10f32.powf(db * HW_ACCENT_SCALE[inst] / 20.0)
 }
 
 impl Default for Song {
@@ -252,6 +275,7 @@ impl Default for Song {
             sub_out: [false; NI],
             invert_wheel: false,
             low_cpu: false,
+            hardware_voicing: true,
         }
     }
 }
@@ -527,7 +551,7 @@ impl Engine {
             let mut vel = if st.weak { 0.5 } else { 0.78 };
             if accent {
                 let a = self.song.kit.accent * if accent_weak { 0.5 } else { 1.0 };
-                vel *= 1.0 + 0.75 * a;
+                vel *= if self.song.hardware_voicing { hw_accent_gain(a, i) } else { 1.0 + 0.75 * a };
             }
             // shuffle delays every second step
             let mut at = start;
@@ -555,7 +579,7 @@ impl Engine {
 
     pub fn hit(&mut self, i: usize, vel: f32) {
         let k = &self.song.kit;
-        let p = HitParams { tune: k.tune[i], decay: k.decay[i], attack: k.attack, tone: k.tone, snappy: k.snappy };
+        let p = HitParams { tune: k.tune[i], decay: k.decay[i], attack: k.attack, tone: k.tone, snappy: k.snappy, hw: self.song.hardware_voicing };
         if i == CH {
             self.voices[OH].choke();
         }
@@ -579,7 +603,7 @@ impl Engine {
         let mut gr = [0.0f32; NI];
         for i in 0..NI {
             let k = &self.song.kit;
-            let level = k.level[i] * k.level[i] * 1.15 * TRIM[i];
+            let level = k.level[i] * k.level[i] * 1.15 * TRIM[i] * if self.song.hardware_voicing { HW_TRIM[i] } else { 1.0 };
             let gain_db = (k.gain[i] - 0.5) * 24.0;
             let g = level * 10f32.powf(gain_db / 20.0) * if self.audible(i) { 1.0 } else { 0.0 };
             let pan = k.pan[i] * std::f32::consts::FRAC_PI_2;
@@ -1072,5 +1096,34 @@ mod tests {
         let mut s = Song::default();
         s.take_pattern(b.patterns[9].clone());
         assert_eq!(s.tempo, 180.0);
+    }
+}
+
+#[cfg(test)]
+mod hw_tests {
+    use super::*;
+
+    #[test]
+    fn every_measured_voice_sounds_and_stops() {
+        for hw in [true, false] {
+            for i in 0..NI {
+                let mut song = Song::default();
+                song.hardware_voicing = hw;
+                let mut e = Engine::new(song, 48_000.0);
+                e.hit(i, 0.94);
+                let (mut l, mut r) = (vec![0.0f32; 96_000], vec![0.0f32; 96_000]);
+                e.render_stereo(&mut l, &mut r);
+                let peak = l.iter().chain(&r).fold(0.0f32, |m, v| m.max(v.abs()));
+                assert!(peak > 0.01 && peak <= 1.0, "inst {i} hw {hw}: peak {peak}");
+                assert!(l[95_000..].iter().all(|v| v.abs() < 0.01), "inst {i} hw {hw} still ringing");
+            }
+        }
+    }
+
+    #[test]
+    fn hardware_accent_is_about_6_db() {
+        let g = hw_accent_gain(1.0, BD);
+        assert!((20.0 * g.log10() - 6.7).abs() < 0.2);
+        assert_eq!(hw_accent_gain(0.0, SD), 1.0);
     }
 }

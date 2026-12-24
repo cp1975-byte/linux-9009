@@ -5,6 +5,7 @@
 //! engine, sounds and panel.
 
 pub mod engine;
+pub mod hw_tables;
 pub mod samples;
 pub mod synth;
 pub mod tools;

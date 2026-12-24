@@ -23,6 +23,26 @@ here only to describe what the software is modelled on.
 
 ## What's new
 
+### 1.2.0
+
+- **The drums are now measured on real 909s.** The bass drum, snare, toms, rim shot and hand clap were compared
+  with recordings of two real TR-909s. Their sound now follows those measurements, knob position by knob position:
+  - the bass drum's and toms' pitch curves, including the toms' long, slow downward slide
+  - the envelopes for every DECAY setting
+  - the snare's second oscillator (×1.5 above the first, not ×1.9)
+  - the TONE and SNAPPY behaviour
+  - the 1 ms ATTACK click
+  - the rim shot's three resonators (224, 479 and 1011 Hz)
+  - the clap's four bursts
+- **Accent like the real one:** up to about +6 dB (each instrument by its own amount), without changing pitch or
+  decay. This replaces 1.1.0's accent-driven pitch sweep, which the measurements didn't confirm. The voice
+  amplifiers still saturate slightly on loud accented hits.
+- **Level balance of a real 909** between the 11 instruments (the hi-hats are louder than before).
+- **SETUP ▸ VOICE MODEL** switches between the measured hardware sound (the default) and the earlier sound, which
+  was tuned to Roland's plug-in.
+- The measurements come from `tools/measure_hardware.py`. They are pitch and envelope curves only; no audio from the
+  recordings is in the program.
+
 ### 1.1.0
 
 - **The voices now interact the way the hardware's do.** As on the machine, one noise generator feeds the snare,

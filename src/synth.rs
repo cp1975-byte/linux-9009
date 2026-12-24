@@ -91,6 +91,38 @@ pub struct HitParams {
     pub attack: f32,
     pub tone: f32,
     pub snappy: f32,
+    /// measured hardware voicing (see hw_tables.rs) instead of the plug-in-tuned one
+    pub hw: bool,
+}
+
+use crate::hw_tables as hwt;
+
+/// A measured curve at knob position `knob` (rows spread evenly over 0..1) and time `t`.
+fn curve<const N: usize>(tab: &[[f32; N]], knob: f32, t: f32) -> f32 {
+    let x = knob.clamp(0.0, 1.0) * (tab.len() - 1) as f32;
+    let i0 = (x.floor() as usize).min(tab.len() - 1);
+    let i1 = (i0 + 1).min(tab.len() - 1);
+    let w = x - i0 as f32;
+    let tt = (t / hwt::STEP).max(0.0);
+    let k0 = tt.floor() as usize;
+    let at = |r: &[f32; N]| {
+        if k0 >= N - 1 {
+            r[N - 1]
+        } else {
+            let wk = tt - k0 as f32;
+            r[k0] + (r[k0 + 1] - r[k0]) * wk
+        }
+    };
+    at(&tab[i0]) * (1.0 - w) + at(&tab[i1]) * w
+}
+
+#[inline]
+fn db(v: f32) -> f32 {
+    if v <= -119.0 {
+        0.0
+    } else {
+        10f32.powf(v / 20.0)
+    }
 }
 
 #[derive(Clone)]
@@ -152,6 +184,16 @@ fn cym_rate(tune: f32, at0: f32, at1: f32) -> f32 {
 /// Level of the recorded hats/cymbals so the default kit matches the original plug-in.
 const SMP_GAIN: [f32; 11] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.19, 0.21, 0.34, 0.12];
 
+/// Levels of the measured voices, set so the default kit plays as loud as before.
+const HW_CLICK: f32 = 1.05;
+const HW_SD_TONE: f32 = 0.55;
+const HW_TOM: f32 = 0.85;
+
+/// SNAPPY → noise level of the measured snare (0 at 0 %, like the real one).
+fn hw_snappy(s: f32) -> f32 {
+    0.5 * s.clamp(0.0, 1.0)
+}
+
 const METAL: [f32; 6] = [205.3, 304.4, 369.6, 522.7, 540.0, 800.0];
 
 impl Voice {
@@ -204,7 +246,7 @@ impl Voice {
         self.env_b = 1.0;
         self.hold = 0.0;
         self.phase = [0.0, 0.13, 0.37, 0.61, 0.29, 0.83];
-        if matches!(self.inst, SD | LT | MT | HT) {
+        if matches!(self.inst, SD | LT | MT | HT) && !p.hw {
             // VCO-1 and VCO-2 restart from the same point on every trigger
             self.phase[0] = 0.25;
             self.phase[1] = 0.25;
@@ -244,10 +286,11 @@ impl Voice {
         }
         match self.inst {
             BD => {
-                self.f1 = Biquad::new(FType::Low, 2500.0 + 6000.0 * p.attack, 0.7, sr);
+                self.f1 = Biquad::new(FType::Low, if p.hw { 8500.0 } else { 2500.0 + 6000.0 * p.attack }, 0.7, sr);
             }
             SD => {
-                let tone_f = 3500.0 + 7000.0 * p.tone;
+                // measured on the real one: low TONE gives a shorter but brighter noise
+                let tone_f = if p.hw { 12000.0 - 9000.0 * p.tone } else { 3500.0 + 7000.0 * p.tone };
                 self.f1 = Biquad::new(FType::Low, tone_f, 0.6, sr);
                 self.f2 = Biquad::new(FType::High, 900.0, 0.6, sr);
             }
@@ -259,7 +302,7 @@ impl Voice {
                 self.f2 = Biquad::new(FType::High, 180.0, 0.7, sr);
             }
             CP => {
-                self.f1 = Biquad::new(FType::Band, 1500.0, 1.2, sr);
+                self.f1 = Biquad::new(FType::Band, if p.hw { 950.0 } else { 1500.0 }, if p.hw { 1.1 } else { 1.2 }, sr);
                 self.f2 = Biquad::new(FType::High, 500.0, 0.7, sr);
                 self.f3 = Biquad::new(FType::Band, 900.0, 1.4, sr);
             }
@@ -367,13 +410,30 @@ impl Voice {
         // Times and pitches below are fitted to a recording of the original plug-in at its
         // default knob positions (each knob at 0.5 gives the original's default sound).
         let out = match self.inst {
+            BD if p.hw => {
+                // Measured on a real 909: the pitch curve for this TUNE and the envelope for this DECAY.
+                let f = curve(&hwt::BD_PITCH, p.tune, t);
+                self.phase[0] = (self.phase[0] + f / sr).fract();
+                let th = TAU * self.phase[0];
+                // the shaped triangle's harmonics, measured: 2nd -30 dB, 3rd -25, 4th -30, 5th -36
+                let body = th.sin() + 0.032 * (2.0 * th).sin() - 0.056 * (3.0 * th).sin() + 0.032 * (4.0 * th).sin() + 0.016 * (5.0 * th).sin();
+                let e = curve(&hwt::BD_ENV, p.decay, t);
+                // measured: ATTACK adds a click of about 1 ms (+1.2 dB at 50 %, +4.2 dB at 100 %)
+                let click_env = (-t / 0.0006).exp();
+                let n = self.shared_noise;
+                let click = self.f1.run(n * 0.8 + if t < 0.0005 { 1.0 } else { 0.0 }) * click_env * p.attack.powf(1.2) * HW_CLICK;
+                if t > 0.1 && e < -90.0 {
+                    self.active = false;
+                }
+                body * db(e) * 0.92 + click
+            }
             BD => {
                 // pitch: fast sweep down to ~50 Hz; TUNE sets the depth of the sweep
                 // recorded: TUNE mostly lengthens the downward sweep (≈12 ms at 0, 21 ms at
                 // centre, 38 ms at max)
                 let base = 50.0;
                 // the accent voltage charges the pitch-envelope capacitor higher: a deeper sweep
-                let sweep = (133.0 + 77.0 * (2.0 * p.tune).min(1.0)) * (1.0 + 0.22 * self.acc);
+                let sweep = 133.0 + 77.0 * (2.0 * p.tune).min(1.0);
                 let tau_p = 0.012 * (p.tune * 1.15).exp();
                 let f = base + sweep * (-t / tau_p).exp() + 40.0 * (-t / 0.004).exp();
                 self.phase[0] += f / sr;
@@ -391,18 +451,38 @@ impl Voice {
                 let amp = if t < hold { 1.0 - 0.25 * t / hold } else { 0.75 * (-(t - hold) / tau).exp() };
                 let click_env = (-t / 0.0025).exp();
                 let n = self.shared_noise;
-                let click = self.f1.run(n * 0.8 + if t < 0.0007 { 1.0 } else { 0.0 }) * click_env * p.attack.sqrt() * 1.25 * (1.0 + 0.5 * self.acc);
+                let click = self.f1.run(n * 0.8 + if t < 0.0007 { 1.0 } else { 0.0 }) * click_env * p.attack.sqrt() * 1.25;
                 if amp < 0.0003 && t > hold {
                     self.active = false;
                 }
                 body * amp * 0.92 + click
+            }
+            SD if p.hw => {
+                // Measured on a real 909: VCO-1 follows the measured pitch curve, VCO-2 sits at
+                // ×1.63 (TUNE 0) … ×1.52 (TUNE max) at -9 dB; TONE doesn't touch the drum part.
+                let f1 = curve(&hwt::SD_PITCH, p.tune, t);
+                let f2 = f1 * (1.63 - 0.11 * p.tune);
+                self.phase[0] = (self.phase[0] + f1 / sr).fract();
+                self.phase[1] = (self.phase[1] + f2 / sr).fract();
+                let a = TAU * self.phase[0];
+                let te = curve(&hwt::SD_TONE_ENV, p.tune, t);
+                let tone = (a.sin() + 0.13 * (2.0 * a).sin() + 0.35 * (TAU * self.phase[1]).sin()) * db(te);
+                let n = self.shared_noise;
+                let lp = self.f1.run(n);
+                let hp = self.f2.run(lp);
+                let ne = curve(&hwt::SD_NOISE_ENV, p.tone, t);
+                let snap = (hp * 1.5 + lp * 0.25) * hw_snappy(p.snappy) * db(ne);
+                if t > 0.05 && te < -90.0 && ne < -90.0 {
+                    self.active = false;
+                }
+                ((tone * HW_SD_TONE + snap) * 1.0).tanh()
             }
             SD => {
                 // Service manual: two triangle VCOs (VCO-1 lower) restarted together by TRIG;
                 // the control-voltage generator bends the pitch for ~20 ms after the 2 ms trigger.
                 // Recorded: -20 dB at 0.08 s, -40 dB at 0.21 s, drum tone first, snappy noise tail.
                 let k = 0.65 + 0.7 * p.tune;
-                let bend = if t < 0.002 { 1.0 } else { (-(t - 0.002) / 0.02).exp() } * (1.0 + 0.3 * self.acc);
+                let bend = if t < 0.002 { 1.0 } else { (-(t - 0.002) / 0.02).exp() };
                 let f1 = 176.0 * k * (1.0 + 0.45 * bend);
                 let f2 = 332.0 * k * (1.0 + 0.30 * bend);
                 self.phase[0] = (self.phase[0] + f1 / sr).fract();
@@ -413,11 +493,33 @@ impl Voice {
                 let lp = self.f1.run(n);
                 let hp = self.f2.run(lp);
                 let noise_env = (-t / (0.035 + 0.045 * p.tone)).exp();
-                let snap = (hp * 1.5 + lp * 0.25) * p.snappy * noise_env * (1.0 + 0.2 * self.acc);
+                let snap = (hp * 1.5 + lp * 0.25) * p.snappy * noise_env;
                 if t > 0.05 && noise_env < 0.0003 && tone_env < 0.0003 {
                     self.active = false;
                 }
                 ((tone * 1.3 + snap) * 1.0).tanh()
+            }
+            LT | MT | HT if p.hw => {
+                // Measured on a real 909: the pitch keeps sliding down for a long time; a partial at
+                // ×1.8 is strong at first (-6 dB) and fades within ~60 ms, one at ×3.35 stays at -20 dB.
+                let (pt, et) = match self.inst {
+                    LT => (&hwt::LOWTOM_PITCH, &hwt::LOWTOM_ENV),
+                    MT => (&hwt::MIDTOM_PITCH, &hwt::MIDTOM_ENV),
+                    _ => (&hwt::HITOM_PITCH, &hwt::HITOM_ENV),
+                };
+                let f = curve(pt, p.tune, t);
+                self.phase[0] = (self.phase[0] + f / sr).fract();
+                self.phase[1] = (self.phase[1] + f * 1.8 / sr).fract();
+                self.phase[2] = (self.phase[2] + f * 3.35 / sr).fract();
+                let e = curve(et, p.decay, t);
+                let p2 = 0.5 * (-t / 0.025).exp();
+                // the measured envelope already holds the partials: keep the sum on it
+                let s = ((TAU * self.phase[0]).sin() + p2 * (TAU * self.phase[1]).sin() + 0.1 * (TAU * self.phase[2]).sin()) / (1.0 + p2 + 0.1);
+                let n = self.f1.run(self.shared_noise) * (-t / 0.015).exp() * 0.11;
+                if t > 0.05 && e < -90.0 {
+                    self.active = false;
+                }
+                (s * db(e) + n) * HW_TOM
             }
             LT | MT | HT => {
                 // Same circuit family as the snare: triangle VCO restarted by TRIG, pitch bend
@@ -434,7 +536,7 @@ impl Voice {
                 let hold = h50 * (0.35 + 1.3 * d.min(0.5)) + if d > 0.5 { (d - 0.5) * 0.06 } else { 0.0 };
                 let f0 = lo + (hi - lo) * p.tune;
                 let bend = if t < 0.002 { 1.0 } else { (-(t - 0.002) / 0.022).exp() };
-                let f = f0 * (1.0 + 0.4 * (1.0 + 0.35 * self.acc) * bend);
+                let f = f0 * (1.0 + 0.4 * bend);
                 self.phase[0] = (self.phase[0] + f / sr).fract();
                 self.phase[1] = (self.phase[1] + f * 1.5 / sr).fract();
                 let tau = tau0;
@@ -445,6 +547,19 @@ impl Voice {
                     self.active = false;
                 }
                 (s * amp + n) * 0.85
+            }
+            RS if p.hw => {
+                // Measured on a real 909: the bridged-T resonators ring at 224, 479 and 1011 Hz
+                // (0 / -4 / -10 dB), the lowest one longest (-35 dB at 60 ms, -50 dB at 100 ms).
+                self.phase[0] = (self.phase[0] + 224.0 / sr).fract();
+                self.phase[1] = (self.phase[1] + 479.0 / sr).fract();
+                self.phase[2] = (self.phase[2] + 1011.0 / sr).fract();
+                let s = (TAU * self.phase[0]).sin() * (-t / 0.0105).exp() + (TAU * self.phase[1]).sin() * 0.75 * (-t / 0.006).exp() + (TAU * self.phase[2]).sin() * 0.5 * (-t / 0.004).exp();
+                let y = self.f2.run(s);
+                if t > 0.18 {
+                    self.active = false;
+                }
+                (y * 0.6).tanh() * 1.3
             }
             RS => {
                 // recorded: energy around 500 Hz with a 220 Hz part, gone after ~40 ms
@@ -457,6 +572,25 @@ impl Voice {
                     self.active = false;
                 }
                 (y * 2.2).tanh() * 0.85
+            }
+            CP if p.hw => {
+                // Measured on a real 909: four bursts ~10 ms apart (the first one -8 dB), each dying in
+                // ~2 ms, then the "reverb" tail (-21 dB at 60 ms, -32 dB at 100 ms); noise around 1.1 kHz.
+                let burst = 0.0102;
+                let k = (t / burst) as usize;
+                let (env, tail) = if k < 3 {
+                    let ph = t - k as f32 * burst;
+                    ([0.4, 1.0, 0.85][k] * (-ph / 0.0019).exp(), 0.0)
+                } else {
+                    let tt = t - burst * 3.0;
+                    (0.42 * (-tt / 0.004).exp(), (-tt / 0.075).exp() * 0.05)
+                };
+                let n = self.shared_noise;
+                let y = self.f2.run(self.f1.run(n)) * env + self.f3.run(n) * tail * 1.6;
+                if t > 0.8 {
+                    self.active = false;
+                }
+                (y * 1.6).tanh() * 2.0
             }
             CP => {
                 // a few quick bursts, then a short reverb-like tail (recorded: -20 dB 0.08 s, -40 dB 0.32 s)

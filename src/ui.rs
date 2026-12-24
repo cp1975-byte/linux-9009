@@ -1310,7 +1310,7 @@ fn draw_overlays(ctx: &egui::Context, e: &mut Engine, view: &mut View, info: &Dr
         Overlay::Help => (1180.0, 780.0),
         Overlay::About => (980.0, 600.0),
         Overlay::SubOut => (1240.0, 330.0),
-        _ => (980.0, 640.0),
+        _ => (980.0, 760.0),
     };
     let screen = ctx.screen_rect();
     let sc = view.last_scale.clamp(0.4, 1.2).min(screen.width() * 0.97 / w).min(screen.height() * 0.97 / h);
@@ -1720,6 +1720,27 @@ fn setup_window(ui: &Ui, cv: Cv, e: &mut Engine, info: &DrawInfo) {
     lcd(ui, cv, d);
     ui.painter().text(d.center(), Align2::CENTER_CENTER, if e.song.invert_wheel { "ON" } else { "OFF" }, cv.m(14.0), LCD_TEXT);
     text(ui, cv, 456.0, yy, "Inverts the mouse wheel on knobs and the tempo display", 14.5, Color32::from_rgb(80, 80, 80), Align2::LEFT_CENTER);
+
+    section_bar(ui, cv, 40.0, 940.0, 610.0, "VOICE MODEL");
+    let y2 = 668.0;
+    text(ui, cv, 60.0, y2, "MEASURED HARDWARE", 15.5, INK, Align2::LEFT_CENTER);
+    let b = cv.rc(326.0, y2, 44.0, 26.0);
+    let r = ui.interact(b, Id::new("hw_voicing"), Sense::click());
+    let hw = e.song.hardware_voicing;
+    black_button(ui, cv, b, if hw { Some(Color32::from_rgb(236, 128, 10)) } else { None }, r.is_pointer_button_down_on());
+    if r.clicked() {
+        e.song.hardware_voicing = !hw;
+    }
+    let d = cv.r(362.0, y2 - 13.0, 470.0, y2 + 13.0);
+    lcd(ui, cv, d);
+    ui.painter().text(d.center(), Align2::CENTER_CENTER, if hw { "REAL 909" } else { "PLUG-IN" }, cv.m(13.0), LCD_TEXT);
+    let what = if hw {
+        "Measured on real 909s: pitch, envelopes, accent, levels"
+    } else {
+        "Drums tuned to recordings of Roland's TR-909 plug-in"
+    };
+    text(ui, cv, 496.0, y2, what, 14.5, Color32::from_rgb(80, 80, 80), Align2::LEFT_CENTER);
+    text(ui, cv, 60.0, y2 + 40.0, "Turn it off for the sound of the earlier versions (tuned to Roland's plug-in).", 14.0, Color32::from_rgb(80, 80, 80), Align2::LEFT_CENTER);
 }
 
 fn grey_button(ui: &Ui, cv: Cv, rect: Rect, pressed: bool) {

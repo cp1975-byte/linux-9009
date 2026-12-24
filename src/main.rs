@@ -111,6 +111,30 @@ fn main() -> eframe::Result<()> {
     let open_edit = flag("--edit");
     let play = flag("--play");
 
+    // --render-voice <wav> <inst 0-10> <tune> <decay> <attack> <tone> <snappy> [velocity]: one dry hit,
+    // mono, 44.1 kHz, level full, like the hardware recordings in assets/rob-roy-909 (comparison).
+    if let Some(i) = args.iter().position(|a| a == "--render-voice") {
+        let v: Vec<f32> = args[i + 2..].iter().take(7).filter_map(|a| a.parse().ok()).collect();
+        let sr = 44_100usize;
+        let mut song = Song::default();
+        let inst = v[0] as usize;
+        song.kit.tune[inst] = v[1];
+        song.kit.decay[inst] = v[2];
+        song.kit.attack = v[3];
+        song.kit.tone = v[4];
+        song.kit.snappy = v[5];
+        song.kit.level[inst] = 1.0;
+        song.kit.pan = [0.5; engine::NI];
+        let mut e = Engine::new(song, sr as f32);
+        e.midi_note([36u8, 38, 43, 47, 50, 37, 39, 42, 46, 49, 51][inst], v.get(6).copied().unwrap_or(100.0) as u8);
+        let n = sr * 3 / 2;
+        let (mut l, mut r) = (vec![0.0f32; n], vec![0.0f32; n]);
+        e.render_stereo(&mut l, &mut r);
+        let mono: Vec<f32> = l.iter().zip(&r).map(|(a, b)| (a + b) * 0.5).collect();
+        std::fs::write(&args[i + 1], linux909::tools::wav_bytes(&mono, &mono, sr as u32)).expect("write the WAV");
+        return Ok(());
+    }
+
     // --render-hits <wav>: one hit of each instrument (BD SD LT MT HT RS CP CH OH CC RC), 2 s apart
     // from 1 s, MIDI velocity 100, 48 kHz, default kit, no window. Same timing as tools/tr909-hits.mid,
     // so it can be compared with a recording of the original.
