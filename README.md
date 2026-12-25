@@ -24,6 +24,15 @@ endorsed by Roland Corporation.
 
 ## What's new
 
+### 2.2.2
+
+- **Accent tuned on the rim shot and toms.** Every voice's accent now matches the real unit within 0.35 dB:
+  - rim shot: +4.3 dB (was +1.9). Its clipping is in the transistor VCA, so how far the VCA can swing follows the
+    base current, and the accent raises it;
+  - toms: +6.8 dB (was +5.9, real +7.1). Their envelope capacitors were refitted together with the accent.
+- The rim shot's tone and envelope stayed about the same. The toms' envelopes are a little less close than in 2.2.1
+  (low tom 2.97 dB, mid 3.36 dB, high 3.91 dB average difference), in exchange for the right accent.
+
 ### 2.2.1
 
 - **New checks for the CIRCUIT model.** Each voice's accent is now tested against the real unit: snare +6.2 dB

@@ -1186,7 +1186,7 @@ mod hw_tests {
     }
 
     /// Circuit model: the accent boost of each voice (level of the first 50 ms) against the real
-    /// unit's: snare +6.1, low tom +7.1, mid / high tom about +7, clap +5.0 dB (knobs as recorded).
+    /// unit's: snare +6.1, toms +7.1, clap +5.0, rim shot +4.3 dB (knobs as recorded).
     #[test]
     fn circuit_accent_matches_the_hardware() {
         let level = |i: usize, g: f32| {
@@ -1201,7 +1201,7 @@ mod hw_tests {
             e.render_stereo(&mut l, &mut r);
             10.0 * (l[..2_400].iter().map(|v| v * v).sum::<f32>()).log10()
         };
-        for (i, want, tol) in [(SD, 6.1, 1.6), (LT, 7.1, 1.6), (MT, 7.1, 1.8), (HT, 7.1, 1.6), (CP, 5.0, 1.0), (RS, 4.3, 3.0)] {
+        for (i, want, tol) in [(SD, 6.1, 1.0), (LT, 7.1, 1.0), (MT, 7.1, 1.0), (HT, 7.1, 1.0), (CP, 5.0, 1.0), (RS, 4.3, 1.0)] {
             let got = level(i, hw_accent_gain(1.0, i)) - level(i, 1.0);
             eprintln!("inst {i}: accent +{got:.1} dB (hardware +{want})");
             assert!((got - want).abs() < tol && got > 1.0, "inst {i}: accent {got:.1} dB, hardware {want}");

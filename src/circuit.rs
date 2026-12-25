@@ -330,7 +330,7 @@ const SD_PTAU: f32 = 0.005;
 
 /// Output levels after each voice's output amplifier (BD SD LT MT HT RS CP): the voices balance
 /// as on the measured hardware.
-const OUT_TRIM: [f32; 7] = [0.844, 0.422, 0.421, 0.392, 0.371, 0.111, 1.059];
+const OUT_TRIM: [f32; 7] = [0.844, 0.422, 0.699, 0.658, 0.623, 0.111, 1.059];
 
 /// The trigger pulse that charges the capacitors.
 const TRIG_LEN: f32 = 0.0002;
@@ -358,6 +358,7 @@ pub struct Circuit {
     tom_drive: f32,
     k_acc: f32,
     ib_stop: f32,
+    clip: f32,
     hold: f32,
     vce: [f32; 3],
     k1: f32,
@@ -374,6 +375,7 @@ impl Circuit {
         self.vacc = vacc;
         self.vth = cal("vth", V_TH);
         self.out_hp = RcHigh::new(12.0, sr);
+        self.clip = if inst == RS { self.h.max(0.05).powf(cal("rs_accp", 0.681)) } else { 1.0 };
         // the emitter current of a VCA at full swing, for a normal hit, so `gain` gives ±1
         let ib0 = |rb: f32| (vacc - VD - 0.6) / rb;
         self.ib_stop = 1e-5 * ib0(1e6);
@@ -439,7 +441,7 @@ impl Circuit {
                 // DECAY: the capacitor discharged through a fixed resistor and DECAY (VR11 500k B in
                 // parallel with R100 100k, as far as the scan shows; fitted); VCO-2's VCA Q20 through R109 220k
                 let rp = 500e3 * pot_b(p.decay);
-                let rd = cal("tom_r0", 105.4e3) + 1.0 / (1.0 / rp + 1.0 / cal("tom_rp", 8.5e6));
+                let rd = cal("tom_r0", 126e3) + 1.0 / (1.0 / rp + 1.0 / cal("tom_rp", 12.7e6));
                 self.env[0] = Rc::new(tm.c * cal("tom_c", 1.0), rd, R_SW, VD, dt);
                 // ENV1: C22 0.22 µF charged by TRIG through D24, let down through R108 220k into the
                 // DECAY capacitor; VCO-1's VCA Q19 through R107 470k
@@ -451,13 +453,13 @@ impl Circuit {
                 // each VCO: R 10k into two diodes, 2.2k + 47 Ω to the VCA
                 self.clamp = [Clamp::new(10e3, 2247.0); 3];
                 self.vce = [47.0 / 2247.0; 3];
-                self.lv = [1.0, cal("tom_l2", 0.1203), cal("tom_l3", 0.416)];
-                self.vth = cal("tom_vth", 12.81);
+                self.lv = [1.0, cal("tom_l2", 0.1139), cal("tom_l3", 0.3515)];
+                self.vth = cal("tom_vth", 12.89);
                 self.k1 = (-dt / (220e3 * 0.22e-6)).exp();
-                self.tom_drive = cal("tom_drive", 0.276);
+                self.tom_drive = cal("tom_drive", 0.305);
                 // the toms' envelope capacitors are charged from their own accent buffer IC18b; how
                 // high, against the VCAs' 0.6 V knee, is fitted to the recordings
-                self.k_acc = cal("tom_acc", 1.78);
+                self.k_acc = cal("tom_acc", 1.087);
                 self.env[3] = Rc::new(0.033e-6, 0.015 / 0.033e-6, R_SW, 0.0, dt);
                 self.f[0] = Biquad::new(FType::Low, 1600.0, 0.7, sr);
                 for v in &mut self.vco {
@@ -480,8 +482,8 @@ impl Circuit {
                 // ENV: C119 0.047 µF, Q65 base through R403 1M
                 self.env[0] = Rc::new(0.047e-6, cal("rs_r", R_LEAK), R_SW, VD, dt);
                 self.vca[0] = Vca::new(1e6);
-                self.lv = [cal("rs_drive", 0.868), 0.0, 0.0];
-                self.gain = cal("rs_g", 134.8) / (2.2 * ib0(1e6));
+                self.lv = [cal("rs_drive", 0.837), 0.0, 0.0];
+                self.gain = cal("rs_g", 140.9) / (2.2 * ib0(1e6));
             }
             _ => {
                 // clap: noise through the IC26b band-pass (C42/C43 4700p, R207 150k, R208 47k ∥ R209 10k)
@@ -647,9 +649,12 @@ impl Circuit {
             }
         };
         // output coupling capacitor, the mixer resistor and the buffer's supply rails
-        // the output amplifier's swing ends abruptly at its supply rails (scaled to ±4 here)
-        let y = self.out_hp.run(y) * 0.25;
+        // the output amplifier's swing ends abruptly at its supply rails (scaled to ±4 here); the
+        // rim shot's clipping is in its transistor VCA, whose swing is a multiple of its base
+        // current, so the accent raises it
+        let c = self.clip;
+        let y = self.out_hp.run(y) * 0.25 / c;
         let y = if y.abs() < 0.8 { y } else { y.signum() * (0.8 + 0.2 * ((y.abs() - 0.8) / 0.2).tanh()) };
-        4.0 * y * OUT_TRIM[self.inst]
+        4.0 * y * c * OUT_TRIM[self.inst]
     }
 }
