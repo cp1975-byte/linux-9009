@@ -24,6 +24,20 @@ endorsed by Roland Corporation.
 
 ## What's new
 
+### 2.3.0
+
+- **A sleeker, smoother panel.**
+  - Knobs glide to their new position instead of jumping. A thin teal arc around each knob shows its value; the PAN
+    arcs grow from the centre.
+  - The knobs have a softer shadow and a smoother, top-lit cap, and they brighten a little under the pointer.
+  - Buttons, step keys, START / STOP, the displays and the section labels have rounded corners and soft shadows.
+    Each one lights up gently under the pointer.
+  - The step LEDs fade in and out like small lamps instead of switching hard.
+- **Cleaner type.** The labels and the name use a real bold typeface, Liberation Sans Bold, instead of text drawn
+  several times over. LINUX and 9009 now sit together on one line.
+- The typeface is bundled under the SIL Open Font License 1.1. Its licence text ships with every package and is in
+  `assets/fonts/`.
+
 ### 2.2.2
 
 - **Accent tuned on the rim shot and toms.** Every voice's accent now matches the real unit within 0.35 dB:
@@ -257,7 +271,8 @@ cargo test
 
 LINUX-9009 is open source: all of its code is free software under the GNU General Public License, version 3 or later
 (see [LICENSE](LICENSE)). You may use it for anything, study and change the code, and share it, changed or not, as
-long as what you share stays under the same licence with its source. Bug reports, ideas and pull requests are
+long as what you share stays under the same licence with its source. The bundled bold typeface, Liberation Sans Bold,
+is under the SIL Open Font License 1.1 ([assets/fonts/LICENSE-LiberationSans.txt](assets/fonts/LICENSE-LiberationSans.txt)). Bug reports, ideas and pull requests are
 welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### The hi-hat and cymbal samples

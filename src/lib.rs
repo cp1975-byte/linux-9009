@@ -113,7 +113,10 @@ impl Plugin for Linux9009 {
         create_egui_editor(
             self.params.editor_state.clone(),
             ui::View::default(),
-            |ctx, _| ctx.set_visuals(nih_plug_egui::egui::Visuals::dark()),
+            |ctx, _| {
+                ctx.set_visuals(nih_plug_egui::egui::Visuals::dark());
+                ui::install_fonts(ctx);
+            },
             move |ctx, _setter, view| {
                 ResizableWindow::new("linux9009").min_size([600.0, 240.0]).show(ctx, state.as_ref(), |ui| {
                     let info = ui::DrawInfo { sound: None, midi: true, plugin: true };

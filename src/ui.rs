@@ -139,9 +139,57 @@ impl Cv {
     fn f(&self, size: f32) -> FontId {
         FontId::proportional((size * self.s).max(4.0))
     }
+    /// the bold face (Liberation Sans Bold, bundled)
+    fn b(&self, size: f32) -> FontId {
+        FontId::new((size * self.s).max(4.0), egui::FontFamily::Name("bold".into()))
+    }
     fn m(&self, size: f32) -> FontId {
         FontId::monospace((size * self.s).max(4.0))
     }
+}
+
+/// Load the bundled bold face once per egui context (stand-alone window or plug-in window).
+pub fn install_fonts(ctx: &egui::Context) {
+    let id = Id::new("linux9009_fonts");
+    if ctx.data(|d| d.get_temp::<bool>(id)).unwrap_or(false) {
+        return;
+    }
+    let mut fonts = egui::FontDefinitions::default();
+    fonts.font_data.insert("liberation-bold".into(), std::sync::Arc::new(egui::FontData::from_static(include_bytes!("../assets/fonts/LiberationSans-Bold.ttf"))));
+    let mut fam = vec!["liberation-bold".to_string()];
+    fam.extend(fonts.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default());
+    fonts.families.insert(egui::FontFamily::Name("bold".into()), fam);
+    ctx.set_fonts(fonts);
+    ctx.data_mut(|d| d.insert_temp(id, true));
+}
+
+/// Smoothly follow `target` (for hover glows and knob movement).
+fn ease(ui: &Ui, id: Id, target: f32, secs: f32) -> f32 {
+    ui.ctx().animate_value_with_time(id, target, secs)
+}
+
+/// How much the pointer is over `rect`, eased in and out (0..1).
+fn hover_amt(ui: &Ui, rect: Rect) -> f32 {
+    let id = Id::new(("hover", (rect.min.x * 4.0) as i32, (rect.min.y * 4.0) as i32));
+    let on = ui.rect_contains_pointer(rect);
+    ui.ctx().animate_bool_with_time(id, on, 0.12)
+}
+
+/// A rounded vertical gradient (many thin bands, clipped by the rounding at the ends).
+fn round_grad(ui: &Ui, rect: Rect, rad: f32, top: Color32, bot: Color32) {
+    let p = ui.painter();
+    p.rect_filled(rect, rad, bot);
+    let inner = Rect::from_min_max(Pos2::new(rect.min.x, rect.min.y + rad), Pos2::new(rect.max.x, rect.max.y - rad));
+    if inner.height() > 0.0 {
+        vgrad(ui, inner, top, bot);
+    }
+    p.rect_filled(Rect::from_min_max(rect.min, Pos2::new(rect.max.x, rect.min.y + rad * 2.0)), egui::CornerRadius { nw: rad as u8, ne: rad as u8, sw: 0, se: 0 }, top);
+}
+
+fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
+    let t = t.clamp(0.0, 1.0);
+    let l = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+    Color32::from_rgba_unmultiplied(l(a.r(), b.r()), l(a.g(), b.g()), l(a.b(), b.b()), l(a.a(), b.a()))
 }
 
 fn vgrad(ui: &Ui, rect: Rect, top: Color32, bot: Color32) {
@@ -171,20 +219,12 @@ fn text(ui: &Ui, cv: Cv, x: f32, y: f32, s: &str, size: f32, color: Color32, ali
 }
 
 fn bold(ui: &Ui, cv: Cv, x: f32, y: f32, s: &str, size: f32, color: Color32, align: Align2) {
-    let d = 0.45;
-    for (dx, dy) in [(0.0, 0.0), (d, 0.0), (0.0, d * 0.5)] {
-        ui.painter().text(cv.p(x + dx, y + dy), align, s, cv.f(size), color);
-    }
+    ui.painter().text(cv.p(x, y), align, s, cv.b(size * 0.92), color);
 }
 
 /// Very heavy text (for the model name).
 fn heavy(ui: &Ui, cv: Cv, x: f32, y: f32, s: &str, size: f32, color: Color32, align: Align2) {
-    let d = size * 0.035;
-    for i in 0..5 {
-        for j in 0..3 {
-            ui.painter().text(cv.p(x + i as f32 * d * 0.5, y + j as f32 * d * 0.5), align, s, cv.f(size), color);
-        }
-    }
+    ui.painter().text(cv.p(x, y), align, s, cv.b(size), color);
 }
 
 /// Wide, spaced capitals (for "DRUM MACHINE").
@@ -195,19 +235,18 @@ fn spaced(ui: &Ui, cv: Cv, x_right: f32, y: f32, s: &str, size: f32, spacing: f3
     for c in chars {
         if c != ' ' {
             let st = c.to_string();
-            for k in 0..4 {
-                ui.painter().text(cv.p(x + spacing / 2.0 + k as f32 * 0.5, y), Align2::CENTER_CENTER, &st, cv.f(size), color);
-            }
+            ui.painter().text(cv.p(x + spacing / 2.0, y), Align2::CENTER_CENTER, &st, cv.b(size * 0.86), color);
         }
         x += spacing;
     }
 }
 
+/// A soft drop shadow: layered, growing, fading rounded rectangles.
 fn shadow(ui: &Ui, rect: Rect, s: f32) {
     let p = ui.painter();
-    for k in 1..=4 {
-        let off = k as f32 * s;
-        p.rect_filled(rect.translate(Vec2::new(off * 0.6, off)), 2.0 * s, Color32::from_black_alpha(26));
+    for k in 0..6 {
+        let g = k as f32 * 0.9 * s;
+        p.rect_filled(rect.translate(Vec2::new(0.4 * s, 2.2 * s)).expand(g), 4.0 * s + g, Color32::from_black_alpha(16 - 2 * k as u8));
     }
 }
 
@@ -218,31 +257,38 @@ fn black_button(ui: &Ui, cv: Cv, rect: Rect, lit: Option<Color32>, pressed: bool
         shadow(ui, rect, s);
     }
     let r = if pressed { rect.translate(Vec2::new(0.0, 1.5 * s)) } else { rect };
+    let hov = hover_amt(ui, rect);
+    let rad = (4.0 * s).min(r.height() * 0.3);
     match lit {
         None => {
-            vgrad(ui, r, Color32::from_rgb(38, 38, 38), Color32::from_rgb(6, 6, 6));
-            ui.painter().rect_stroke(r, 2.0 * s, Stroke::new(1.0 * s, Color32::from_rgb(10, 10, 10)), StrokeKind::Inside);
-            ui.painter().line_segment([r.left_top() + Vec2::new(2.0 * s, 1.5 * s), r.right_top() + Vec2::new(-2.0 * s, 1.5 * s)], Stroke::new(1.0 * s, Color32::from_rgb(70, 70, 70)));
+            let lift = (hov * 22.0) as u8;
+            round_grad(ui, r, rad, Color32::from_rgb(52 + lift, 54 + lift, 58 + lift), Color32::from_rgb(12, 12, 14));
+            ui.painter().rect_stroke(r, rad, Stroke::new(1.0 * s, Color32::from_rgb(6, 6, 8)), StrokeKind::Inside);
+            ui.painter().line_segment([r.left_top() + Vec2::new(rad, 1.4 * s), r.right_top() + Vec2::new(-rad, 1.4 * s)], Stroke::new(1.0 * s, Color32::from_white_alpha(28 + lift)));
         }
         Some(c) => {
-            let hi = Color32::from_rgb(c.r().saturating_add(50), c.g().saturating_add(50), c.b().saturating_add(50));
-            vgrad(ui, r, hi, c);
-            ui.painter().rect_stroke(r, 2.0 * s, Stroke::new(1.0 * s, Color32::from_black_alpha(140)), StrokeKind::Inside);
-            ui.painter().rect_filled(r.expand(3.0 * s), 4.0 * s, Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), 30));
+            let hi = Color32::from_rgb(c.r().saturating_add(70), c.g().saturating_add(60), c.b().saturating_add(60));
+            for k in 1..=3 {
+                ui.painter().rect_filled(r.expand(k as f32 * 2.0 * s), rad + k as f32 * 2.0 * s, Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), 22));
+            }
+            round_grad(ui, r, rad, hi, c);
+            ui.painter().rect_stroke(r, rad, Stroke::new(1.0 * s, Color32::from_black_alpha(120)), StrokeKind::Inside);
         }
     }
 }
 
 fn lcd(ui: &Ui, cv: Cv, rect: Rect) {
     let s = cv.s;
-    ui.painter().rect_filled(rect, 1.0 * s, LCD);
-    let top = Rect::from_min_max(rect.min, Pos2::new(rect.max.x, rect.center().y));
-    vgrad(ui, top, Color32::from_rgb(96, 14, 14), LCD);
-    ui.painter().rect_stroke(rect, 1.0 * s, Stroke::new(1.5 * s, Color32::from_rgb(25, 0, 0)), StrokeKind::Inside);
+    let rad = 3.0 * s;
+    round_grad(ui, rect, rad, Color32::from_rgb(70, 8, 10), Color32::from_rgb(36, 0, 2));
+    // glass: a faint sheen on the upper half
+    let top = Rect::from_min_max(rect.min + Vec2::new(rad, 1.5 * s), Pos2::new(rect.max.x - rad, rect.center().y));
+    vgrad(ui, top, Color32::from_white_alpha(16), Color32::from_white_alpha(0));
+    ui.painter().rect_stroke(rect, rad, Stroke::new(1.2 * s, Color32::from_rgb(14, 0, 0)), StrokeKind::Inside);
 }
 
 fn orange_label(ui: &Ui, cv: Cv, x0: f32, y0: f32, x1: f32, y1: f32) {
-    ui.painter().rect_filled(cv.r(x0, y0, x1, y1), 0.0, ORANGE_BOX);
+    ui.painter().rect_filled(cv.r(x0, y0, x1, y1), 3.0 * cv.s, ORANGE_BOX);
 }
 
 fn note_glyph(ui: &Ui, cv: Cv, x: f32, y: f32, size: f32, eighth: bool) {
@@ -318,34 +364,53 @@ fn knob(ui: &Ui, cv: Cv, e: &mut Engine, cx: f32, cy: f32, r: f32, p: P, ticks: 
         }
     });
 
-    // drawing
+    // drawing: the pointer glides to the value instead of jumping
+    let shown = ease(ui, id.with("anim"), v, 0.07);
+    let hov = ui.ctx().animate_bool_with_time(id.with("hov"), resp.hovered() || resp.dragged(), 0.15);
     let painter = ui.painter();
     let c = cv.p(cx, cy);
     let rr = r * s;
+    let at = |f: f32, rad: f32| {
+        let a = (-135.0 + 270.0 * f).to_radians();
+        c + Vec2::new(a.sin(), -a.cos()) * rad
+    };
     if ticks > 0 {
         for t in 0..ticks {
-            let a = (-135.0 + 270.0 * t as f32 / (ticks - 1) as f32).to_radians();
-            let dir = Vec2::new(a.sin(), -a.cos());
+            let f = t as f32 / (ticks - 1) as f32;
             let long = ticks > 20 && t % 5 == 0;
-            let (r0, r1) = if ticks > 20 { (1.08, if long { 1.34 } else { 1.24 }) } else { (1.1, 1.3) };
-            painter.line_segment([c + dir * rr * r0, c + dir * rr * r1], Stroke::new(1.6 * s, Color32::from_rgb(70, 72, 70)));
+            let (r0, r1) = if ticks > 20 { (1.10, if long { 1.34 } else { 1.24 }) } else { (1.16, 1.30) };
+            painter.line_segment([at(f, rr * r0), at(f, rr * r1)], Stroke::new(1.3 * s, Color32::from_rgb(96, 104, 114)));
         }
     }
-    for k in 1..=4 {
-        painter.circle_filled(c + Vec2::new(0.8 * k as f32 * s, 1.4 * k as f32 * s), rr, Color32::from_black_alpha(24));
-    }
-    painter.circle_filled(c, rr, Color32::from_rgb(36, 36, 36));
-    painter.circle_filled(c, rr * 0.93, Color32::from_rgb(52, 52, 52));
-    for k in 0..6 {
-        let f = k as f32 / 6.0;
-        let g = 54 + (k * 5) as u8;
-        painter.circle_filled(c - Vec2::new(0.0, rr * 0.2 * f), rr * (0.9 - 0.25 * f), Color32::from_rgb(g, g, g));
-    }
-    painter.circle_stroke(c, rr * 0.95, Stroke::new(1.2 * s, Color32::from_rgba_unmultiplied(170, 170, 170, 90)));
-    let a = (-135.0 + 270.0 * v).to_radians();
-    let dir = Vec2::new(a.sin(), -a.cos());
+    // the value as an arc around the knob
     let col = if learn { Color32::from_rgb(80, 220, 255) } else { KNOB_PTR };
-    painter.line_segment([c + dir * rr * 0.5, c + dir * rr * 0.93], Stroke::new(rr * 0.2, col));
+    let ring = rr * 1.07;
+    let track: Vec<Pos2> = (0..=48).map(|k| at(k as f32 / 48.0, ring)).collect();
+    painter.add(Shape::line(track, Stroke::new(2.2 * s, Color32::from_black_alpha(40))));
+    let (a0, a1) = if matches!(p, P::Pan(_)) { (shown.min(0.5), shown.max(0.5)) } else { (0.0, shown) };
+    let n = ((a1 - a0) * 48.0).ceil().max(1.0) as usize;
+    if a1 - a0 > 0.002 {
+        let arc: Vec<Pos2> = (0..=n).map(|k| at(a0 + (a1 - a0) * k as f32 / n as f32, ring)).collect();
+        painter.add(Shape::line(arc, Stroke::new(2.2 * s, mix(col, Color32::WHITE, 0.25 * hov))));
+    }
+    // soft shadow, then a dark rim and a top-lit cap
+    for k in 0..6 {
+        let g = k as f32 * 0.9 * s;
+        painter.circle_filled(c + Vec2::new(0.0, 2.6 * s), rr + g, Color32::from_black_alpha(18 - 3 * k as u8));
+    }
+    painter.circle_filled(c, rr, Color32::from_rgb(22, 23, 26));
+    let steps = 14;
+    for k in 0..steps {
+        let f = k as f32 / steps as f32;
+        let g = (46.0 + 34.0 * f + 10.0 * hov) as u8;
+        painter.circle_filled(c - Vec2::new(0.0, rr * 0.16 * f), rr * (0.9 - 0.42 * f), Color32::from_rgb(g, g, g.saturating_add(3)));
+    }
+    painter.circle_stroke(c, rr * 0.9, Stroke::new(1.0 * s, Color32::from_white_alpha(34)));
+    let tip = at(shown, rr * 0.84);
+    let base = at(shown, rr * 0.42);
+    painter.line_segment([base, tip], Stroke::new(rr * 0.13, col));
+    painter.circle_filled(tip, rr * 0.065, col);
+    painter.circle_filled(base, rr * 0.065, col);
 }
 
 fn label2(ui: &Ui, cv: Cv, x: f32, y: f32, s: &str) {
@@ -370,6 +435,13 @@ pub fn draw(ctx: &egui::Context, engine: &std::sync::Mutex<Engine>, view: &mut V
 /// The whole instrument inside `ui` (the stand-alone window or the plug-in's window).
 pub fn draw_in(ui: &mut Ui, engine: &std::sync::Mutex<Engine>, view: &mut View, info: &DrawInfo) {
     let ctx = &ui.ctx().clone();
+    install_fonts(ctx);
+    // new fonts take effect from the next frame
+    if !ctx.fonts(|f| f.families().contains(&egui::FontFamily::Name("bold".into()))) {
+        ui.painter().rect_filled(ui.max_rect(), 0.0, Color32::from_rgb(20, 20, 20));
+        ctx.request_repaint();
+        return;
+    }
     let Ok(mut guard) = engine.lock() else { return };
     let e: &mut Engine = &mut guard;
     let compact = e.song.compact;
@@ -458,13 +530,14 @@ fn draw_top(ui: &Ui, cv: Cv, e: &mut Engine, view: &mut View, ky: f32, by: f32, 
     let s = cv.s;
     let title = Color32::from_rgb(34, 48, 68);
     // ---- header ----
+    // the name on one line: LINUX in teal, 9009 in navy right after it
+    let (lx, ly, lsize, nsize) = if compact { (60.0, 33.0, 40.0, 50.0) } else { (108.0, 262.0, 60.0, 78.0) };
+    let lw = ui.painter().layout_no_wrap("LINUX".into(), cv.b(lsize * 0.92), ORANGE).size().x / s;
+    bold(ui, cv, lx, ly + (nsize - lsize) * 0.16, "LINUX", lsize, ORANGE, Align2::LEFT_CENTER);
+    heavy(ui, cv, lx + lw + 10.0, ly, "9009", nsize, title, Align2::LEFT_CENTER);
     if compact {
-        bold(ui, cv, 60.0, 33.0, "LINUX", 44.0, ORANGE, Align2::LEFT_CENTER);
-        heavy(ui, cv, 222.0, 33.0, "9009", 50.0, title, Align2::LEFT_CENTER);
         spaced(ui, cv, 1540.0, 39.0, "DRUM MACHINE", 33.0, 32.5, title);
     } else {
-        bold(ui, cv, 113.0, 80.0, "LINUX", 56.0, ORANGE, Align2::LEFT_CENTER);
-        heavy(ui, cv, 108.0, 264.0, "9009", 78.0, title, Align2::LEFT_CENTER);
         spaced(ui, cv, 1462.0, 276.0, "DRUM MACHINE", 34.0, 30.5, title);
     }
 
@@ -484,7 +557,7 @@ fn draw_top(ui: &Ui, cv: Cv, e: &mut Engine, view: &mut View, ky: f32, by: f32, 
     ];
     for (i, (x0, x1, name)) in sections.iter().enumerate() {
         let r = cv.r(*x0, hy, *x1, hy + 22.0);
-        ui.painter().rect_filled(r, 0.0, SLATE);
+        round_grad(ui, r, 4.0 * s, Color32::from_rgb(48, 64, 88), SLATE);
         bold(ui, cv, (x0 + x1) / 2.0, hy + 11.5, name, 15.0, ORANGE, Align2::CENTER_CENTER);
         if i == 0 {
             // TOTAL ACCENT header selects the accent row for step input
@@ -606,7 +679,7 @@ fn draw_top(ui: &Ui, cv: Cv, e: &mut Engine, view: &mut View, ky: f32, by: f32, 
 
     // ---- patch section ----
     let py = 298.0 + ky;
-    ui.painter().rect_stroke(cv.r(389.0, py, 884.0, py + 130.0), 0.0, Stroke::new(2.0 * s, SLATE), StrokeKind::Middle);
+    ui.painter().rect_stroke(cv.r(389.0, py, 884.0, py + 130.0), 8.0 * s, Stroke::new(2.0 * s, SLATE), StrokeKind::Middle);
     orange_label(ui, cv, 404.0, py + 14.0, 476.0, py + 36.0);
     text(ui, cv, 440.0, py + 25.0, "LIST", 16.0, Color32::from_rgb(255, 248, 240), Align2::CENTER_CENTER);
     let list_btn = cv.r(486.0, py + 9.0, 518.0, py + 41.0);
@@ -751,7 +824,7 @@ fn draw_top(ui: &Ui, cv: Cv, e: &mut Engine, view: &mut View, ky: f32, by: f32, 
                 let x0 = 228.0 + k as f32 * 82.0;
                 let x1 = (228.0 + (k + g) as f32 * 82.0 - 6.0).min(1533.0);
                 let col = if row == scale_row { Color32::from_rgb(52, 68, 90) } else { Color32::from_rgb(36, 50, 70) };
-                ui.painter().rect_filled(cv.r(x0, y, x1, y + 20.0), 0.0, col);
+                ui.painter().rect_filled(cv.r(x0, y, x1, y + 20.0), 4.0 * s, col);
                 // notes at each beat of the group
                 let beats = match g {
                     6 => 3,
@@ -777,7 +850,7 @@ fn draw_top(ui: &Ui, cv: Cv, e: &mut Engine, view: &mut View, ky: f32, by: f32, 
 
     // ---- START / STOP / EDIT box ----
     let (bx0, bx1) = if compact { (428.0, 578.0) } else { (675.0, 925.0) };
-    ui.painter().rect_stroke(cv.r(59.0, bx0, 222.0, bx1), 0.0, Stroke::new(2.0 * s, SLATE), StrokeKind::Middle);
+    ui.painter().rect_stroke(cv.r(59.0, bx0, 222.0, bx1), 8.0 * s, Stroke::new(2.0 * s, SLATE), StrokeKind::Middle);
     text(ui, cv, 101.0, 444.0 + by, "START", 16.0, INK, Align2::CENTER_CENTER);
     text(ui, cv, 181.0, 444.0 + by, "STOP", 15.0, INK, Align2::CENTER_CENTER);
     for (k, x) in [100.0f32, 181.0].iter().enumerate() {
@@ -905,9 +978,9 @@ fn cream_key(ui: &Ui, cv: Cv, rect: Rect, pressed: bool) {
         shadow(ui, rect, s);
     }
     let r = if pressed { rect.translate(Vec2::new(0.0, 2.0 * s)) } else { rect };
-    ui.painter().rect_filled(r, 3.0 * s, Color32::from_rgb(200, 198, 177));
-    vgrad(ui, r.shrink(3.0 * s), Color32::from_rgb(246, 244, 220), Color32::from_rgb(232, 230, 205));
-    ui.painter().rect_stroke(r, 3.0 * s, Stroke::new(1.0 * s, Color32::from_rgb(150, 148, 130)), StrokeKind::Inside);
+    let hov = hover_amt(ui, rect);
+    round_grad(ui, r, 5.0 * s, mix(Color32::from_rgb(250, 249, 240), Color32::WHITE, hov), Color32::from_rgb(222, 220, 204));
+    ui.painter().rect_stroke(r, 5.0 * s, Stroke::new(1.0 * s, Color32::from_rgb(150, 148, 132)), StrokeKind::Inside);
 }
 
 fn step_key(ui: &Ui, cv: Cv, rect: Rect, led: bool, weak: bool, beyond: bool, pressed: bool) {
@@ -916,20 +989,20 @@ fn step_key(ui: &Ui, cv: Cv, rect: Rect, led: bool, weak: bool, beyond: bool, pr
         shadow(ui, rect, s);
     }
     let r = if pressed { rect.translate(Vec2::new(0.0, 2.0 * s)) } else { rect };
-    let (top, bot) = if beyond { (Color32::from_rgb(150, 146, 136), Color32::from_rgb(120, 116, 106)) } else { (Color32::from_rgb(196, 191, 178), Color32::from_rgb(168, 163, 150)) };
-    ui.painter().rect_filled(r, 3.0 * s, Color32::from_rgb(120, 116, 104));
-    vgrad(ui, r.shrink(3.0 * s), top, bot);
-    ui.painter().rect_stroke(r, 3.0 * s, Stroke::new(1.0 * s, Color32::from_rgb(90, 88, 80)), StrokeKind::Inside);
+    let (top, bot) = if beyond { (Color32::from_rgb(150, 150, 150), Color32::from_rgb(118, 118, 120)) } else { (Color32::from_rgb(214, 214, 212), Color32::from_rgb(176, 176, 178)) };
+    let hov = hover_amt(ui, rect);
+    round_grad(ui, r, 5.0 * s, mix(top, Color32::WHITE, 0.25 * hov), bot);
+    ui.painter().rect_stroke(r, 5.0 * s, Stroke::new(1.0 * s, Color32::from_rgb(96, 98, 104)), StrokeKind::Inside);
     let led_r = Rect::from_center_size(Pos2::new(r.center().x, r.min.y + 13.0 * s), Vec2::new(16.0 * s, 7.0 * s));
-    let c = if led {
-        if weak { Color32::from_rgb(160, 40, 40) } else { Color32::from_rgb(235, 26, 26) }
-    } else {
-        Color32::from_rgb(42, 42, 42)
-    };
-    if led && !weak {
-        ui.painter().rect_filled(led_r.expand(3.0 * s), 3.0 * s, Color32::from_rgba_unmultiplied(255, 40, 40, 60));
+    // the LED fades in and out (a few milliseconds, like a real lamp) instead of blinking hard
+    let target = if led { if weak { 0.55 } else { 1.0 } } else { 0.0 };
+    let id = Id::new(("led", (rect.min.x * 4.0) as i32, (rect.min.y * 4.0) as i32));
+    let l = ease(ui, id, target, 0.05);
+    let c = mix(Color32::from_rgb(40, 40, 42), Color32::from_rgb(255, 34, 30), l);
+    if l > 0.6 {
+        ui.painter().rect_filled(led_r.expand(3.0 * s), 3.5 * s, Color32::from_rgba_unmultiplied(255, 40, 40, (70.0 * (l - 0.6) / 0.4) as u8));
     }
-    ui.painter().rect_filled(led_r, 1.0 * s, c);
+    ui.painter().rect_filled(led_r, 2.0 * s, c);
 }
 
 fn step_color(st: &Step) -> Color32 {
@@ -1376,7 +1449,7 @@ fn panel_frame(ui: &Ui, cv: Cv, w: f32, h: f32, title: &str) -> bool {
     hgrad(ui, cv.r(w - 16.0, 0.0, w, h), Color32::from_rgb(48, 55, 66), Color32::from_rgb(34, 39, 48));
     ui.painter().rect_filled(cv.r(0.0, 0.0, w, 3.0), 0.0, Color32::BLACK);
     ui.painter().rect_filled(cv.r(0.0, h - 4.0, w, h), 0.0, Color32::from_rgb(30, 30, 30));
-    ui.painter().rect_filled(cv.r(30.0, 14.0, w - 30.0, 40.0), 0.0, SLATE);
+    round_grad(ui, cv.r(30.0, 14.0, w - 30.0, 40.0), 5.0 * cv.s, Color32::from_rgb(48, 64, 88), SLATE);
     bold(ui, cv, w / 2.0, 27.5, title, 18.0, ORANGE, Align2::CENTER_CENTER);
     let x = cv.rc(w - 50.0, 27.0, 26.0, 18.0);
     let r = ui.interact(x, Id::new(("close", title)), Sense::click());
@@ -1390,7 +1463,7 @@ fn panel_frame(ui: &Ui, cv: Cv, w: f32, h: f32, title: &str) -> bool {
 }
 
 fn section_bar(ui: &Ui, cv: Cv, x0: f32, x1: f32, y: f32, label: &str) {
-    ui.painter().rect_filled(cv.r(x0, y, x1, y + 22.0), 0.0, SLATE);
+    round_grad(ui, cv.r(x0, y, x1, y + 22.0), 4.0 * cv.s, Color32::from_rgb(48, 64, 88), SLATE);
     bold(ui, cv, x0 + 12.0, y + 11.5, label, 14.5, ORANGE, Align2::LEFT_CENTER);
 }
 
@@ -1641,8 +1714,9 @@ fn about_window(ui: &Ui, cv: Cv, info: &DrawInfo) {
         text(ui, cv, 104.0, 266.0 + k as f32 * 32.0, l, 15.5, INK, Align2::LEFT_CENTER);
     }
     section_bar(ui, cv, 70.0, 910.0, 404.0, "CREDITS");
-    text(ui, cv, 86.0, 446.0, "Hats and cymbals: the free 1995 sample set by Rob Roy Recordings, unchanged, not for profit.", 15.0, INK, Align2::LEFT_CENTER);
-    text(ui, cv, 86.0, 472.0, "Independent software, not affiliated with or endorsed by Roland Corporation.", 15.0, INK, Align2::LEFT_CENTER);
+    text(ui, cv, 86.0, 438.0, "Hats and cymbals: the free 1995 sample set by Rob Roy Recordings, unchanged, not for profit.", 15.0, INK, Align2::LEFT_CENTER);
+    text(ui, cv, 86.0, 461.0, "Bold type: Liberation Sans, by Red Hat and Google, under the SIL Open Font License 1.1.", 15.0, INK, Align2::LEFT_CENTER);
+    text(ui, cv, 86.0, 484.0, "Independent software, not affiliated with or endorsed by Roland Corporation.", 15.0, INK, Align2::LEFT_CENTER);
     let st = cv.r(70.0, 510.0, 910.0, 546.0);
     lcd(ui, cv, st);
     let snd = if info.plugin { "VST3 / CLAP PLUG-IN" } else { info.sound.unwrap_or("NO SOUND DEVICE") };
@@ -1767,8 +1841,9 @@ fn grey_button(ui: &Ui, cv: Cv, rect: Rect, pressed: bool) {
         shadow(ui, rect, s);
     }
     let r = if pressed { rect.translate(Vec2::new(0.0, 1.0 * s)) } else { rect };
-    ui.painter().rect_filled(r, 2.0 * s, Color32::from_rgb(60, 60, 60));
-    vgrad(ui, r.shrink(4.0 * s), Color32::from_rgb(170, 170, 170), Color32::from_rgb(135, 135, 135));
+    let hov = hover_amt(ui, rect);
+    round_grad(ui, r, 4.0 * s, mix(Color32::from_rgb(186, 188, 192), Color32::WHITE, 0.3 * hov), Color32::from_rgb(136, 138, 142));
+    ui.painter().rect_stroke(r, 4.0 * s, Stroke::new(1.0 * s, Color32::from_rgb(70, 72, 76)), StrokeKind::Inside);
 }
 
 /// MEMORY SELECT, laid out like the original's window (BANK column, PATTERN / KIT tabs,

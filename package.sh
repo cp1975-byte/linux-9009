@@ -29,6 +29,7 @@ install -m 644 packaging/linux9009.desktop "$ROOT/usr/share/applications/linux90
 install -m 644 packaging/linux9009.png "$ROOT/usr/share/icons/hicolor/256x256/apps/linux9009.png"
 install -m 644 README.md "$ROOT/usr/share/doc/$NAME/README.md"
 install -m 644 LICENSE "$ROOT/usr/share/doc/$NAME/LICENSE"
+install -m 644 assets/fonts/LICENSE-LiberationSans.txt "$ROOT/usr/share/doc/$NAME/LICENSE-LiberationSans.txt"
 # the complete, unchanged sample set the hi-hats and cymbals come from (its terms ask for the whole set)
 mkdir -p "$ROOT/usr/share/$NAME"
 cp -r assets/rob-roy-909 "$ROOT/usr/share/$NAME/rob-roy-909"
@@ -40,6 +41,8 @@ License: GPL-3.0-or-later. The full text is in LICENSE, next to this file.
 The hi-hat and cymbal samples built into the program are the free "Rhythm Composer Samples" set by
 Rob Roy Recordings (1995), included unchanged and not for profit, under the terms in
 /usr/share/linux9009/rob-roy-909/TR909SET.TXT, together with the complete set. They are not covered by the GPL.
+The bold typeface built into the program is Liberation Sans Bold (Red Hat, Google), under the SIL Open Font
+License 1.1: see LICENSE-LiberationSans.txt, next to this file.
 EOF
 chmod 644 "$ROOT/usr/share/doc/$NAME/copyright"
 SIZE_KB=$(du -sk "$ROOT/usr" | cut -f1)
@@ -131,7 +134,7 @@ cp -a "$ROOT/usr/lib/vst3/LINUX-9009.vst3" "$T/"
 install -m 755 "$SO" "$T/LINUX-9009.clap"
 install -m 755 "$APP" "$T/linux9009"
 install -m 755 packaging/install.sh "$T/install.sh"
-install -m 644 packaging/linux9009.desktop packaging/linux9009.png README.md LICENSE "$T/"
+install -m 644 packaging/linux9009.desktop packaging/linux9009.png README.md LICENSE assets/fonts/LICENSE-LiberationSans.txt "$T/"
 cp -r assets/rob-roy-909 "$T/rob-roy-909"; find "$T/rob-roy-909" -type f -exec chmod 644 {} +
 tar -C "$WORK" --owner=0 --group=0 -czf "$OUT/LINUX-9009-$VERSION-linux-x86_64.tar.gz" "$(basename "$T")"
 

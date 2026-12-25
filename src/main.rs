@@ -256,6 +256,7 @@ fn main() -> eframe::Result<()> {
         options,
         Box::new(move |cc| {
             cc.egui_ctx.set_visuals(egui::Visuals::dark());
+            ui::install_fonts(&cc.egui_ctx);
             let mut view = ui::View::default();
             view.edit_open = open_edit;
             view.panel_gp = open_gp;
