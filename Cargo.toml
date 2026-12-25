@@ -1,6 +1,6 @@
 [package]
 name = "linux9009"
-version = "2.1.0"
+version = "2.2.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/cp1975-byte/linux-9009"
@@ -24,6 +24,8 @@ path = "src/main.rs"
 # `cargo build --no-default-features` makes a build of GPL code only, with synthesised hi-hats and cymbals.
 default = ["rob-roy-samples"]
 rob-roy-samples = []
+# developer hook for the calibration scripts (lets an environment variable replace circuit values)
+calibrate = []
 
 [dependencies]
 nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", features = ["vst3"] }

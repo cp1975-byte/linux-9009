@@ -24,6 +24,39 @@ endorsed by Roland Corporation.
 
 ## What's new
 
+### 2.2.0
+
+- **The CIRCUIT model is now simulated from the original circuit diagram.** The bass drum, snare, toms, rim shot
+  and clap follow the voicing board's schematic part by part, with its resistor and capacitor values:
+  - each envelope capacitor charges through a diode and discharges through the resistors and pots around it, and
+    through the base of the transistor it drives;
+  - each VCA is the original's transistor VCA, solved with the Ebers-Moll transistor equations, so a hit fades
+    out softly near 0.6 V and the uneven bend of the transistor gives the natural 2nd harmonic;
+  - each oscillator's triangle goes through two silicon diodes, solved with the diode equation, which makes the
+    "sine" of the schematic;
+  - the rim shot's three bridged-T resonators and the clap's band-pass filter take their frequency and Q from
+    their parts;
+  - the toms now have all three oscillators of the schematic. The third one, 1.83 × higher, is only heard in the
+    first 30 ms;
+  - the bass drum's envelope stays flat for about 60 ms (a gate pulse) before it decays. With that, its DECAY
+    circuit comes out at the schematic's 47k and 1M.
+- Values the scan doesn't show clearly, or that this machine's parts move off their nominal value, are fitted to
+  recordings of a real unit. `tools/score_circuit.py` measures how close each voice is, and
+  `tools/calibrate_circuit.py` does the fitting.
+- **Closer to the real unit than 2.1.0** (average difference from the recordings):
+
+  | Voice | Envelope (dB) | Spectrum (dB) |
+  | --- | --- | --- |
+  | Bass drum | 2.45 → 2.30 | 2.23 → 1.42 |
+  | Snare | 2.62 → 1.68 | 7.76 → 4.29 |
+  | Low tom | 3.41 → 2.90 | 4.80 → 4.78 |
+  | Rim shot | 3.30 → 1.85 | 19.4 → 3.03 |
+  | Hand clap | 3.52 → 2.91 | 8.10 → 5.27 |
+
+  The mid and high toms are about the same as before: a little better in tone, a little worse in envelope.
+- **Accent** matches the real unit within 0.3 dB on the bass drum, snare and clap, and within about 1 dB on the
+  toms. On the rim shot it is +2 dB, where the real unit gives +4 dB.
+
 ### 2.1.0
 
 - **The hi-hat and cymbal samples are built in again.** The closed and open hats, crash and ride play the free

@@ -1751,7 +1751,7 @@ fn setup_window(ui: &Ui, cv: Cv, e: &mut Engine, info: &DrawInfo) {
     lcd(ui, cv, d);
     ui.painter().text(d.center(), Align2::CENTER_CENTER, if cir { "CIRCUIT" } else if hw { "MEASURED" } else { "PLUG-IN" }, cv.m(13.0), LCD_TEXT);
     let what = if cir {
-        "Built part by part: capacitors, VCOs, VCAs, resonators"
+        "Simulated part by part from the original circuit diagram"
     } else if hw {
         "Measured curves of real hardware played back"
     } else {

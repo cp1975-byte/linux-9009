@@ -139,7 +139,11 @@ fn main() -> eframe::Result<()> {
         song.kit.level[inst] = 1.0;
         song.kit.pan = [0.5; engine::NI];
         let mut e = Engine::new(song, sr as f32);
-        e.midi_note([36u8, 38, 43, 47, 50, 37, 39, 42, 46, 49, 51][inst], v.get(6).copied().unwrap_or(100.0) as u8);
+        // LINUX9009_ACCENT=<0..1>: an accented hit at that TOTAL ACCENT instead of a MIDI note
+        match std::env::var("LINUX9009_ACCENT").ok().and_then(|a| a.parse::<f32>().ok()) {
+            Some(a) => e.hit(inst, 0.94 * engine::hw_accent_gain(a, inst)),
+            None => e.midi_note([36u8, 38, 43, 47, 50, 37, 39, 42, 46, 49, 51][inst], v.get(6).copied().unwrap_or(100.0) as u8),
+        }
         let n = sr * 3 / 2;
         let (mut l, mut r) = (vec![0.0f32; n], vec![0.0f32; n]);
         e.render_stereo(&mut l, &mut r);
