@@ -237,7 +237,16 @@ fn main() -> eframe::Result<()> {
             viewport = viewport.with_window_level(egui::WindowLevel::AlwaysOnBottom);
         }
     }
-    let options = eframe::NativeOptions { viewport, ..Default::default() };
+    let mut options = eframe::NativeOptions { viewport, ..Default::default() };
+    if screenshot.is_some() {
+        // A Wayland compositor stops sending frames to a window it isn't showing (another
+        // window on top, a locked screen), and the picture would never come. Through X11
+        // (XWayland) the window keeps drawing; and no waiting for vsync either.
+        if std::env::var_os("DISPLAY").is_some() {
+            std::env::remove_var("WAYLAND_DISPLAY");
+        }
+        options.vsync = false;
+    }
     let open_list = flag("--list");
     let open_option = flag("--option");
     let open_win = if flag("--help-window") { Some(ui::Overlay::Help) } else if flag("--about") { Some(ui::Overlay::About) } else if flag("--subout") { Some(ui::Overlay::SubOut) } else if flag("--setup") { Some(ui::Overlay::Setup) } else { None };
