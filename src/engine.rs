@@ -1185,6 +1185,57 @@ mod hw_tests {
         }
     }
 
+    /// Circuit model: the accent boost of each voice (level of the first 50 ms) against the real
+    /// unit's: snare +6.1, low tom +7.1, mid / high tom about +7, clap +5.0 dB (knobs as recorded).
+    #[test]
+    fn circuit_accent_matches_the_hardware() {
+        let level = |i: usize, g: f32| {
+            let mut song = Song::default();
+            song.kit.tune[i] = 0.5;
+            song.kit.decay[i] = 1.0;
+            song.kit.tone = 1.0;
+            song.kit.snappy = 1.0;
+            let mut e = Engine::new(song, 48_000.0);
+            e.hit(i, 0.94 * g);
+            let (mut l, mut r) = (vec![0.0f32; 4_800], vec![0.0f32; 4_800]);
+            e.render_stereo(&mut l, &mut r);
+            10.0 * (l[..2_400].iter().map(|v| v * v).sum::<f32>()).log10()
+        };
+        for (i, want, tol) in [(SD, 6.1, 1.6), (LT, 7.1, 1.6), (MT, 7.1, 1.8), (HT, 7.1, 1.6), (CP, 5.0, 1.0), (RS, 4.3, 3.0)] {
+            let got = level(i, hw_accent_gain(1.0, i)) - level(i, 1.0);
+            eprintln!("inst {i}: accent +{got:.1} dB (hardware +{want})");
+            assert!((got - want).abs() < tol && got > 1.0, "inst {i}: accent {got:.1} dB, hardware {want}");
+        }
+    }
+
+    /// Circuit model: no voice blows up, clips past full scale or keeps ringing, at any knob
+    /// extreme, with or without accent, at 44.1 and 96 kHz.
+    #[test]
+    fn circuit_is_stable_everywhere() {
+        for sr in [44_100.0f32, 96_000.0] {
+            for i in BD..=CP {
+                for k in [0.0, 1.0] {
+                    for g in [1.0, hw_accent_gain(1.0, i)] {
+                        let mut song = Song::default();
+                        song.kit.tune[i] = k;
+                        song.kit.decay[i] = k;
+                        song.kit.attack = k;
+                        song.kit.tone = k;
+                        song.kit.snappy = k;
+                        let mut e = Engine::new(song, sr);
+                        e.hit(i, 0.94 * g);
+                        let n = (sr * 2.5) as usize;
+                        let (mut l, mut r) = (vec![0.0f32; n], vec![0.0f32; n]);
+                        e.render_stereo(&mut l, &mut r);
+                        assert!(l.iter().chain(&r).all(|v| v.is_finite() && v.abs() <= 1.0), "inst {i} k {k} sr {sr}: bad sample");
+                        assert!(l.iter().fold(0.0f32, |m, v| m.max(v.abs())) > 0.01, "inst {i} k {k} sr {sr}: silent");
+                        assert!(l[n - (sr * 0.1) as usize..].iter().all(|v| v.abs() < 1e-3), "inst {i} k {k} sr {sr}: still ringing");
+                    }
+                }
+            }
+        }
+    }
+
     /// Circuit model: an accented hit charges the bass drum's capacitor higher, so it is louder
     /// and rings longer (original hardware, TUNE/DECAY max: +6 dB in the first 50 ms and ~0.1 s more before -55 dB).
     #[test]

@@ -24,6 +24,15 @@ endorsed by Roland Corporation.
 
 ## What's new
 
+### 2.2.1
+
+- **New checks for the CIRCUIT model.** Each voice's accent is now tested against the real unit: snare +6.2 dB
+  (real +6.1), toms +5.9 dB (real +7.1), clap +4.9 dB (real +5.0), rim shot +1.9 dB (real +4.3). Every circuit voice
+  is also tested at both ends of every knob, with and without accent, at 44.1 and 96 kHz: no voice blows up, goes
+  past full scale or keeps ringing.
+- `--screenshot` no longer waits for the screen to refresh, so the picture is saved even when the screen is locked
+  or the window is covered.
+
 ### 2.2.0
 
 - **The CIRCUIT model is now simulated from the original circuit diagram.** The bass drum, snare, toms, rim shot
