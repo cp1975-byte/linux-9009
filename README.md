@@ -225,12 +225,15 @@ endorsed by Roland Corporation.
 
 ## Install on Windows
 
-1. Download `LINUX-9009-*-windows-x86_64.zip` from the
-   [latest release](https://github.com/cp1975-byte/linux-9009/releases/latest) and unpack it.
-2. Copy the plug-in your DAW uses:
-   - **VST3**: the whole `LINUX-9009.vst3` folder to `C:\Program Files\Common Files\VST3\`
-   - **CLAP**: the file `LINUX-9009.clap` to `C:\Program Files\Common Files\CLAP\`
+1. Download `LINUX-9009-*-windows-x86_64-setup.exe` from the [latest release](https://github.com/cp1975-byte/linux-9009/releases/latest).
+2. Run it. It installs the VST3 and CLAP plug-ins and adds an uninstaller to the Windows settings. The installer isn't
+   signed, so Windows may say "Windows protected your PC": click *More info*, then *Run anyway*.
 3. Rescan plug-ins in your DAW.
+
+To install by hand, use the `.zip` instead and copy the plug-in your DAW uses:
+
+- **VST3**: the whole `LINUX-9009.vst3` folder to `C:\Program Files\Common Files\VST3\`
+- **CLAP**: the file `LINUX-9009.clap` to `C:\Program Files\Common Files\CLAP\`
 
 Needs 64-bit Windows 10 or 11 and a graphics driver with OpenGL 3.2 or newer. Your banks and exports are kept in
 `LINUX-9009 Banks` and `LINUX-9009 Exports` inside your user folder.
@@ -283,7 +286,7 @@ You need Rust (stable). The build uses the X11 and OpenGL libraries already inst
 ```sh
 ./bundle.sh      # plug-ins and app in dist/
 ./package.sh     # .deb, .rpm, Arch and .tar.gz packages in dist/packages/
-./package-windows.sh   # the Windows .zip, built on Linux (needs MinGW-w64 and
+./package-windows.sh   # the Windows installer and .zip, built on Linux (needs MinGW-w64, NSIS and
                        # rustup target add x86_64-pc-windows-gnu)
 cargo test
 ```
