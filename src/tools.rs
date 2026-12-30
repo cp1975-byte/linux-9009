@@ -9,8 +9,15 @@
 use crate::engine::*;
 use std::path::PathBuf;
 
+/// The person's own folder: $HOME, or %USERPROFILE% on Windows (where HOME, if set at all, belongs
+/// to some other tool).
+pub fn user_folder() -> PathBuf {
+    let var = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    std::env::var_os(var).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
+}
+
 pub fn exports_folder() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(".")).join("LINUX-9009 Exports")
+    user_folder().join("LINUX-9009 Exports")
 }
 
 fn safe(name: &str) -> String {

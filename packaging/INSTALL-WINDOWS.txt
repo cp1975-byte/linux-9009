@@ -1,0 +1,27 @@
+LINUX-9009 for Windows (64-bit)
+============================
+
+1. Close your DAW.
+2. Copy the plug-in your DAW uses. Windows asks for permission; that is normal.
+
+   VST3: copy the whole folder  LINUX-9009.vst3  to
+         C:\Program Files\Common Files\VST3\
+
+   CLAP: copy the file  LINUX-9009.clap  to
+         C:\Program Files\Common Files\CLAP\   (make the folder if it isn't there)
+
+3. Open your DAW and rescan the plug-ins. It is listed as LINUX-9009, an instrument.
+
+To remove it, delete the same folder or file.
+
+Your banks and exports are kept in "LINUX-9009 Banks" and "LINUX-9009 Exports" inside your user folder.
+
+The folder rob-roy-909 holds the free sample set the hi-hats and cymbals come from, complete and
+unchanged, as its author asks (see TR909SET.TXT). It is built into the plug-in, so you don't have to
+copy it. It is not covered by the GPL and may not be sold.
+
+It needs Windows 10 or 11 and a graphics driver with OpenGL 3.2 or newer.
+The stand-alone app is only available for Linux.
+
+Source code: https://github.com/cp1975-byte/linux-9009
+Free software under the GNU GPL, version 3 or later (see LICENSE). It comes with no warranty.

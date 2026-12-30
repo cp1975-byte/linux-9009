@@ -31,7 +31,7 @@ Where things are:
 | `src/lib.rs` | the VST3 / CLAP plug-in |
 | `src/main.rs`, `audio.rs`, `midi.rs` | the stand-alone app (PulseAudio / ALSA sound, ALSA MIDI) |
 | `src/tools.rs` | MIDI / WAV export and bank files |
-| `package.sh`, `packaging/` | .deb, .rpm, Arch and .tar.gz packages |
+| `package.sh`, `package-windows.sh`, `packaging/` | .deb, .rpm, Arch and .tar.gz packages; the Windows .zip |
 
 Please keep pull requests small and focused, run `cargo test` first, and add a line about the change to the release
 notes in your pull request. New patterns and kits for the CLASSICS bank are welcome. Write them yourself; don't copy

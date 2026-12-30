@@ -110,7 +110,7 @@ pub fn canvas_height(compact: bool, edit: bool) -> f32 {
 }
 
 pub fn banks_folder() -> PathBuf {
-    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
+    let home = crate::tools::user_folder();
     // before 2.0 the banks folder was called "LINUX-909 Banks"
     let (new, old) = (home.join("LINUX-9009 Banks"), home.join("LINUX-909 Banks"));
     if !new.exists() && old.exists() {
@@ -2102,7 +2102,7 @@ fn list_window(ui: &mut Ui, e: &mut Engine, view: &mut View) {
             "NEW / DELETE: add or",
             "  remove a bank",
             "SAVE / LOAD: bank files in",
-            "  ~/LINUX-9009 Banks",
+            if cfg!(windows) { "  LINUX-9009 Banks folder" } else { "  ~/LINUX-9009 Banks" },
         ];
         for (k, l) in lines.iter().enumerate() {
             ui.painter().text(cv.p(34.0, 556.0 + k as f32 * 30.0), Align2::LEFT_CENTER, l, cv.f(20.0), Color32::from_rgb(176, 176, 176));

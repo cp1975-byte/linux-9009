@@ -7,7 +7,7 @@
 //! for profit). Positions 0, 2, 4, 6, 8 and 10 of the DECAY (hats) or TUNE (cymbals) knob were recorded.
 //!
 //! You can play other recordings instead: put WAV files in `~/.local/share/linux9009/hat-samples/`
-//! (or `$XDG_DATA_HOME/linux9009/hat-samples/`), six per sound for knob positions 0, 20 … 100 %:
+//! (or `$XDG_DATA_HOME/linux9009/hat-samples/`; on Windows `%LOCALAPPDATA%\linux9009\hat-samples`), six per sound for knob positions 0, 20 … 100 %:
 //! `ch-0.wav` … `ch-5.wav`, `oh-…`, `crash-…`, `ride-…`, or a set with the 1995 file names
 //! (`hhcd0` … `hhcda`, `hhod…`, `cshd…`, `rided…`, any case, loose or in subfolders).
 //! Without the `rob-roy-samples` feature and without such a folder, the hats and cymbals are
@@ -66,6 +66,9 @@ fn parse_wav(b: &[u8]) -> Option<(Vec<f32>, f32)> {
 
 /// Where you can put your own hi-hat and cymbal recordings.
 pub fn folder() -> Option<PathBuf> {
+    if cfg!(windows) {
+        return std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("linux9009").join("hat-samples"));
+    }
     std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
