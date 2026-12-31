@@ -24,6 +24,12 @@ endorsed by Roland Corporation.
 
 ## What's new
 
+### 2.5.0
+
+- **Position Lock to DAW can be switched off.** It is a new choice in the OPTION menu, on by default. Switch it off and
+  START, STOP and TEMPO on the panel run the pattern, whatever the DAW does. The choice is saved in the project.
+- The sounds are the same as in 2.4.0.
+
 ### 2.4.0
 
 - **Now for Windows too.** The VST3 and CLAP plug-ins are available for 64-bit Windows, with the same sounds, panel,
@@ -259,7 +265,8 @@ Then rescan plug-ins in your DAW (Bitwig, REAPER, Ardour, Qtractor, Carla, LMMS�
 
 ## In a DAW
 
-- The pattern starts and stops with the DAW and stays locked to its tempo and bars, also after loops and jumps.
+- The pattern starts and stops with the DAW and stays locked to its tempo and bars, also after loops and jumps. To run
+  it on its own, switch off OPTION > Position Lock to DAW.
 - MIDI notes play the instruments and control the machine: 24–31 select variation A–H, 32 starts, 33 stops,
   35/36 BD, 37 RS, 38/40 SD, 39 CP, 41/43 LT, 42/44 CH, 45/47 MT, 46 OH, 48/50 HT, 49 crash, 51 ride.
 - MIDI CC moves the knobs (default map, or right-click a knob for MIDI learn).

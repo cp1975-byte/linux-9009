@@ -1504,6 +1504,8 @@ fn option_rows(view: &View) -> Vec<OptRow> {
         Section("LAYOUT"),
         Item(0),
         Item(1),
+        Section("IN YOUR DAW"),
+        Item(11),
         Section("MIDI CONTROL"),
         Item(2),
         Item(3),
@@ -1562,12 +1564,14 @@ fn option_menu(ui: &Ui, cv: Cv, w: f32, e: &mut Engine, view: &mut View) {
                     7 => ("Sub Output…".into(), 2),
                     8 => ("Setup…".into(), 2),
                     9 => ("Export Bank TSV".into(), 0),
+                    11 => ("Position Lock to DAW".into(), 1),
                     _ => ("Import Bank TSV…".into(), 2),
                 };
                 let checked = match k {
                     0 => !e.song.compact,
                     1 => e.song.compact,
                     6 => e.song.low_cpu,
+                    11 => e.song.daw_lock,
                     10 => !view.tsv_files.is_empty(),
                     _ => false,
                 };
@@ -1603,6 +1607,10 @@ fn option_menu(ui: &Ui, cv: Cv, w: f32, e: &mut Engine, view: &mut View) {
                         }
                         4 | 5 => view.status = Some(crate::tools::export_variation(&e.song, var, k == 5).unwrap_or_else(|x| format!("EXPORT FAILED: {x}"))),
                         6 => e.song.low_cpu = !e.song.low_cpu,
+                        11 => {
+                            e.song.daw_lock = !e.song.daw_lock;
+                            view.status = Some(if e.song.daw_lock { "PLAYS AND STOPS WITH THE DAW" } else { "FREE: USE START / STOP AND TEMPO" }.into());
+                        }
                         7 => view.overlay = Overlay::SubOut,
                         8 => view.overlay = Overlay::Setup,
                         9 => {
@@ -1701,7 +1709,7 @@ fn about_window(ui: &Ui, cv: Cv, info: &DrawInfo) {
     spaced(ui, cv, 910.0, 116.0, "DRUM MACHINE", 26.0, 25.0, title);
     let d = cv.r(70.0, 160.0, 910.0, 196.0);
     lcd(ui, cv, d);
-    ui.painter().text(cv.p(84.0, 178.0), Align2::LEFT_CENTER, format!("VERSION {}   ·   OPEN-SOURCE DRUM MACHINE FOR LINUX", env!("CARGO_PKG_VERSION")), cv.m(15.0), LCD_TEXT);
+    ui.painter().text(cv.p(84.0, 178.0), Align2::LEFT_CENTER, format!("VERSION {}   ·   OPEN-SOURCE DRUM MACHINE", env!("CARGO_PKG_VERSION")), cv.m(15.0), LCD_TEXT);
     section_bar(ui, cv, 70.0, 910.0, 222.0, "INSIDE");
     let lines = [
         "11 instruments: bass drum, snare, three toms, rim shot, hand clap, two hi-hats, crash and ride",
@@ -1776,7 +1784,7 @@ fn setup_window(ui: &Ui, cv: Cv, e: &mut Engine, info: &DrawInfo) {
         bar(ui, 172.0, "SAMPLE RATE", "48000 Hz · stereo");
     }
     section_bar(ui, cv, 40.0, 940.0, 214.0, "MIDI");
-    bar(ui, 274.0, "MIDI INPUT", if info.plugin { "The DAW track · the pattern follows the DAW's tempo and bars" } else if info.midi { "All MIDI devices (connected automatically)" } else { "Not available" });
+    bar(ui, 274.0, "MIDI INPUT", if info.plugin { if e.song.daw_lock { "The DAW track · the pattern follows the DAW's tempo and bars" } else { "The DAW track · the pattern runs on its own (Position Lock is off)" } } else if info.midi { "All MIDI devices (connected automatically)" } else { "Not available" });
     bar(ui, 326.0, "CONTROL CHANGE", &format!("{} knobs assigned · right-click a knob to learn", e.song.cc_map.len()));
     let notes = cv.r(60.0, 362.0, 920.0, 476.0);
     lcd(ui, cv, notes);

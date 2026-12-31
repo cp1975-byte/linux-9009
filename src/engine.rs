@@ -270,6 +270,10 @@ pub struct Song {
     /// OPTION > Optimize for Lower CPU Usage (redraw the panel less often)
     #[serde(default)]
     pub low_cpu: bool,
+    /// OPTION > Position Lock to DAW: start, stop and move with the DAW. Off: START / STOP and TEMPO
+    /// on the panel run the pattern, whatever the DAW does.
+    #[serde(default = "yes")]
+    pub daw_lock: bool,
     /// SETUP > VOICE MODEL: true = modelled on real hardware (default), false = the 1.0-1.1 sound
     #[serde(default = "yes")]
     pub hardware_voicing: bool,
@@ -319,6 +323,7 @@ impl Default for Song {
             sub_out: [false; NI],
             invert_wheel: false,
             low_cpu: false,
+            daw_lock: true,
             hardware_voicing: true,
             circuit_voicing: true,
         }
@@ -513,7 +518,9 @@ impl Engine {
 
     /// Plug-in: follow the DAW. `host` is (position in quarter notes, tempo) while the DAW plays.
     /// The pattern starts and stops with the DAW and stays locked to its bars, also after a loop or a jump.
+    /// With "Position Lock to DAW" off, the DAW is ignored; switching it off while playing stops the pattern.
     pub fn sync_host(&mut self, host: Option<(f64, f64)>) {
+        let host = if self.song.daw_lock { host } else { None };
         match host {
             Some((beats, tempo)) => {
                 self.host_tempo = Some(tempo as f32);
@@ -1122,6 +1129,31 @@ mod tests {
         e.sync_host(None);
         assert!(!e.playing);
         assert_eq!(e.tempo(), 125.0);
+    }
+
+    #[test]
+    fn position_lock_can_be_switched_off() {
+        let mut e = Engine::new(Song::default(), 48_000.0);
+        let (mut l, mut r) = (vec![0.0f32; 512], vec![0.0f32; 512]);
+        e.sync_host(Some((1.0, 90.0)));
+        assert!(e.playing);
+        // switched off while the DAW plays: the pattern stops and the panel takes over
+        e.song.daw_lock = false;
+        e.sync_host(Some((1.1, 90.0)));
+        assert!(!e.playing);
+        e.start();
+        e.sync_host(Some((2.0, 90.0)));
+        e.render_stereo(&mut l, &mut r);
+        assert!(e.playing);
+        assert_eq!(e.row_step[1], 0);
+        assert_eq!(e.tempo(), 125.0);
+        // the DAW stopping doesn't stop it
+        e.sync_host(None);
+        assert!(e.playing);
+        // songs saved before the option existed follow the DAW, as they always did
+        let mut v = serde_json::to_value(Song::default()).unwrap();
+        v.as_object_mut().unwrap().remove("daw_lock");
+        assert!(serde_json::from_value::<Song>(v).unwrap().daw_lock);
     }
 
     #[test]
