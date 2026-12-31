@@ -24,6 +24,21 @@ endorsed by Roland Corporation.
 
 ## What's new
 
+### 2.7.0
+
+- **The snare is rebuilt.** Its drum part now follows the real machine's waveform (98 % match over the first 60 ms at
+  five TUNE settings). The second oscillator was out of tune with the first, each oscillator's envelope lacked its
+  second stage, and the transistors that shape the sound were wired backwards. The snappy noise and the accent are
+  fitted again too.
+- **The toms** had the same transistors backwards; they ring truer now.
+
+  Average difference from the real machine, over the same hits (weighted rms, dB):
+
+  | Voice | 2.6.0 | 2.7.0 |
+  |---|---|---|
+  | Snare | 3.2 | 2.2 |
+  | Low / mid / high tom | 3.1 / 2.9 / 2.9 | 2.8 / 2.6 / 2.5 |
+
 ### 2.6.0
 
 - **Every sound is much closer to a real TR-909.** Each circuit was checked again against Roland's service manual and

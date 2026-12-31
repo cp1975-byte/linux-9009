@@ -89,9 +89,9 @@ const Q_BF: f32 = 200.0;
 const Q_BR: f32 = 25.0;
 /// Reverse gain of each voice's VCA transistors (BD SD LT MT HT RS CP). They are 2SD1469, a type made for
 /// muting, whose reverse gain is far above an ordinary transistor's; fitted to the recordings.
-const VCA_BR: [f32; 7] = [14.6, 7.2, 23.5, 52.9, 40.5, 12.2, 25.0];
+const VCA_BR: [f32; 7] = [14.6, 14.7, 23.5, 52.9, 40.5, 12.2, 25.0];
 /// emission coefficient of the base junction at a few µA (recombination makes it above 1)
-const Q_NB: f32 = 1.0;
+const VCA_NB: [f32; 7] = [1.0, 1.194, 1.0, 1.0, 1.0, 1.0, 1.0];
 /// forward drop of a conducting charge diode
 const VD: f32 = 0.6;
 /// on-resistance of the trigger switch transistor and its diode
@@ -149,7 +149,7 @@ struct Vca {
 
 impl Vca {
     fn new(rb: f32) -> Self {
-        Vca { rb, br: Q_BR, nvt: cal("qn", Q_NB) * VT, ..Default::default() }
+        Vca { rb, br: Q_BR, nvt: VT, ..Default::default() }
     }
 
     /// Solve the base current for the capacitor voltage `vc` (Shockley diode + resistor).
@@ -326,14 +326,18 @@ const TOMS: [Tom; 3] = [
     },
 ];
 
-/// Snare: the trigger kicks both VCOs' CV up and it falls back in ~5 ms; TUNE sets the base
-/// current; VCO-2 runs at (1.63 - 0.11 TUNE) × VCO-1 (all measured: the CV network isn't legible).
-const SD_F0: [f32; 5] = [111.83, 139.86, 168.09, 196.40, 227.73];
-const SD_BEND: [f32; 5] = [221.0, 199.0, 177.0, 158.0, 139.0];
+/// Snare: VCO-1's settled pitch and how far the trigger lifts it, Hz, for TUNE 0, 25 … 100 % (fitted to the
+/// recordings). VCO-2 follows the same control voltage.
+fn sd_f0() -> [f32; 5] {
+    [cal("sd_f0", 114.2), cal("sd_f1", 142.0), cal("sd_f2", 168.8), cal("sd_f3", 196.5), cal("sd_f4", 225.1)]
+}
+fn sd_bend() -> [f32; 5] {
+    [cal("sd_b0", 248.0), cal("sd_b1", 236.5), cal("sd_b2", 240.2), cal("sd_b3", 231.5), cal("sd_b4", 231.7)]
+}
 
 /// Output levels after each voice's output amplifier (BD SD LT MT HT RS CP): the voices balance
 /// as on the measured hardware.
-const OUT_TRIM: [f32; 7] = [0.8247, 0.4172, 0.4565, 0.9511, 0.5242, 0.0709, 0.4314];
+const OUT_TRIM: [f32; 7] = [0.7877, 0.2633, 0.4211, 0.5166, 0.6991, 0.0677, 0.4120];
 
 /// When the clap's four pulses come, seconds.
 const CP_AT: [f32; 4] = [0.0, 0.0103, 0.0219, 0.0320];
@@ -354,6 +358,8 @@ pub struct Circuit {
     tune: f32,
     attack: f32,
     snappy: f32,
+    tone: f32,
+    vn: [f32; 2],
     gain: f32,
     lv: [f32; 3],
     pitch: Rc,
@@ -385,12 +391,12 @@ pub struct Circuit {
 
 impl Circuit {
     pub fn trigger(&mut self, inst: usize, sr: f32, height: f32, p: &crate::synth::HitParams) {
-        *self = Circuit { inst, sr, h: height.max(0.0), tune: p.tune, attack: p.attack, snappy: p.snappy, live: true, ..Default::default() };
+        *self = Circuit { inst, sr, h: height.max(0.0), tune: p.tune, attack: p.attack, snappy: p.snappy, tone: p.tone, live: true, ..Default::default() };
         let dt = 1.0 / sr;
         let vacc = cal("vacc", V_ACC);
         self.vacc = vacc;
-        self.vth = cal("sd_vth", 3.132);
-        self.out_hp = RcHigh::new(12.0, sr);
+        self.vth = cal("sd_vth", 3.785);
+        self.out_hp = RcHigh::new(if inst == SD { cal("sd_hp", 6.314) } else { 12.0 }, sr);
         // the rim shot flattens in its diodes and its VCA, long before the output amplifier does
         self.clip = if inst == RS { 1000.0 } else { 1.0 };
         // the emitter current of a VCA at full swing, for a normal hit, so `gain` gives ±1
@@ -424,34 +430,37 @@ impl Circuit {
                 self.gain = cal("bd_g", 0.4146) / (2.2 * ib0(470e3));
             }
             SD => {
-                self.pitch = Rc::new(1e-6, cal("sd_pt", 0.005366) / 1e-6, R_SW, 0.0, dt);
-                // tone VCAs: Q50 / Q51, bases through R291 / R293 220k
-                self.env[0] = Rc::new(0.1e-6, cal("sd_r1", 7.857e7), R_SW, VD, dt);
-                self.env[1] = Rc::new(0.1e-6, cal("sd_r2", 1.11e7), R_SW, VD, dt);
-                self.vca[0] = Vca::new(220e3);
+                self.pitch = Rc::new(1e-6, cal("sd_pt", 0.00524) / 1e-6, R_SW, 0.0, dt);
+                // ENV3 and ENV2: C83 0.1 µF and C82 0.047 µF, charged by the trigger, empty through 220 k into
+                // C70 4700 pF and C79 0.01 µF, and those through R290 22 k and R293 220 k into Q50's and Q51's bases
+                self.env[0] = Rc::new(cal("sd_c83", 1.094e-7), R_LEAK, R_SW, VD, dt);
+                self.env[1] = Rc::new(cal("sd_c82", 5.356e-8), R_LEAK, R_SW, VD, dt);
+                self.k21 = [dt / cal("sd_c70", 2.093e-9), dt / cal("sd_c79", 1.233e-8)];
+                self.vca[0] = Vca::new(cal("sd_rb1", 1.525e4));
                 self.vca[1] = Vca::new(220e3);
                 // VCO-1: R283 10k into D65/D66, R288 1.5k + R289 47 Ω; VCO-2: R305 10k, D69/D70, R304 2.2k + R303 47 Ω
                 self.clamp[0] = Clamp::new(10e3, 1547.0);
                 self.clamp[1] = Clamp::new(10e3, 2247.0);
                 self.vce = [47.0 / 1547.0, 47.0 / 2247.0, 47.0 / 2247.0];
                 // snappy, long: TONE capacitor C67 0.47 µF, R254 100k + VR7 500k (B), Q48 base R297 220k
-                self.env[2] = Rc::new(0.47e-6, cal("sd_t0", 1.821e5) + cal("sd_tp", 1.0e6) * pot_b(p.tone), R_SW, VD, dt);
+                self.env[2] = Rc::new(0.47e-6, cal("sd_t0", 1.766e5) + cal("sd_tp", 1.0e6) * pot_b(p.tone), R_SW, VD, dt);
                 self.vca[2] = Vca::new(220e3);
                 // snappy, short: Q47 base R280 220k
-                self.env[3] = Rc::new(cal("sd_c4", 2.0e-8), cal("sd_r4", 3.0e4), R_SW, VD, dt);
+                self.env[3] = Rc::new(cal("sd_c4", 7.129e-10), cal("sd_r4", 6.331e4), R_SW, VD, dt);
                 self.vca[3] = Vca::new(220e3);
                 // the noise filters: IC40a Sallen-Key low-pass (R300/R301 22k, C84 220p, C81 3300p),
                 // IC39a high-pass (C75/C76 2200p, R277 47k, R276 6.8k)
-                let (fl, ql) = (1.0 / (std::f32::consts::TAU * 22e3 * (220e-12f32 * 3300e-12).sqrt()), 0.5 * (3300e-12f32 / 220e-12).sqrt());
-                self.f[0] = Biquad::new(FType::Low, fl, ql.min(2.0), sr);
+                let (fl, ql) = (cal("sd_nf", 8337.0), cal("sd_nq", 1.37));
+                self.f[0] = Biquad::new(FType::Low, fl, ql, sr);
                 self.f[1] = Biquad::new(FType::High, 1.0 / (std::f32::consts::TAU * 2.2e-9 * (47e3f32 * 6.8e3).sqrt()), 0.5 * (47e3f32 / 6.8e3).sqrt(), sr);
-                self.cap[0] = RcHigh::new(cal("sd_c80", 2242.0), sr);
-                self.lv = [cal("sd_l2", 0.4769), cal("sd_na", 0.0502), cal("sd_nb", 0.01)];
-                self.f[3] = Biquad::new(FType::Low, cal("sd_top", 1.398e4), 0.6, sr);
+                self.cap[0] = RcHigh::new(cal("sd_c80", 2260.0), sr);
+                self.lv = [cal("sd_l2", 0.8075), cal("sd_na", 0.08269), cal("sd_nb", 0.0006894)];
+                self.f[2] = Biquad::new(FType::Low, cal("sd_lp", 2281.0), 0.6, sr);
+                self.f[3] = Biquad::new(FType::Low, cal("sd_top", 1.628e4), 0.6, sr);
                 // Q44 and Q45 hold the integrators at 10 k / 47 k of the comparator's level: a quarter of the way up
-                self.vco[0].start(cal("sd_ph1", 0.3018));
-                self.vco[1].start(cal("sd_ph2", 0.225));
-                self.gain = cal("sd_g", 1.06) / (2.2 * ib0(220e3));
+                self.vco[0].start(cal("sd_ph1", 0.2084));
+                self.vco[1].start(cal("sd_ph2", 0.1659));
+                self.gain = cal("sd_g", 0.7) / (2.2 * ib0(220e3));
             }
             LT | MT | HT => {
                 let tm = &TOMS[inst - LT];
@@ -459,9 +468,9 @@ impl Circuit {
                 self.pitch2 = Rc::new(1e-6, tm.t2 / 1e-6, R_SW, 0.0, dt);
                 // DECAY (p.11): C23 empties through R100 100 k into C21, which empties through VR11 500 k (B) and
                 // R111 56 k. Both are charged by the trigger; C23 feeds VCO-2's VCA Q20 through R109 220 k.
-                let c = tm.c * cal("tom_c", [0.8721, 0.8284, 0.872][self.inst - LT]);
+                let c = tm.c * cal("tom_c", [0.797, 0.808, 0.8505][self.inst - LT]);
                 self.env[0] = Rc::new(c, R_LEAK, R_SW, VD, dt);
-                self.k21 = [dt / (100e3 * c), dt / ((cal("tom_r0", [6.736e4, 4.569e4, 4.204e4][self.inst - LT]) + 500e3 * pot_b(p.decay)) * c)];
+                self.k21 = [dt / (100e3 * c), dt / ((cal("tom_r0", [6.626e4, 4.478e4, 3.064e4][self.inst - LT]) + 500e3 * pot_b(p.decay)) * c)];
                 // ENV1: C22 0.22 µF charged by TRIG through D24, let down through R108 220k into the
                 // DECAY capacitor; VCO-1's VCA Q19 through R107 470k
                 self.env[1] = Rc::new(0.22e-6, R_LEAK, R_SW, VD, dt);
@@ -472,19 +481,19 @@ impl Circuit {
                 // each VCO: R 10k into two diodes, 2.2k + 47 Ω to the VCA
                 self.clamp = [Clamp::new(10e3, 2247.0); 3];
                 self.vce = [47.0 / 2247.0; 3];
-                self.lv = [1.0, cal("tom_l2", [0.1362, 0.2416, 0.2466][self.inst - LT]), cal("tom_l3", [0.6565, 0.9867, 1.042][self.inst - LT])];
-                self.vth = cal("tom_vth", [10.17, 9.361, 9.668][self.inst - LT]);
+                self.lv = [1.0, cal("tom_l2", [0.1365, 0.2575, 0.2578][self.inst - LT]), cal("tom_l3", [0.7177, 0.8448, 0.9069][self.inst - LT])];
+                self.vth = cal("tom_vth", [8.801, 9.247, 8.562][self.inst - LT]);
                 self.k1 = (-dt / (220e3 * 0.22e-6)).exp();
-                self.tom_drive = cal("tom_drive", [0.1744, 0.4347, 0.2125][self.inst - LT]);
+                self.tom_drive = cal("tom_drive", [0.1845, 0.228, 0.3386][self.inst - LT]);
                 // the toms' envelope capacitors are charged from their own accent buffer IC18b; how
                 // high, against the VCAs' 0.6 V knee, is fitted to the recordings
-                self.k_acc = cal("tom_acc", [0.6139, 0.6043, 0.9421][self.inst - LT]);
-                self.env[3] = Rc::new(0.033e-6, cal("tom_nt", [0.03861, 0.0263, 0.01637][self.inst - LT]) / 0.033e-6, R_SW, 0.0, dt);
-                self.f[0] = Biquad::new(FType::Low, cal("tom_nlp", [3367.0, 3693.0, 7410.0][self.inst - LT]), 0.7, sr);
-                for (v, p) in self.vco.iter_mut().zip([cal("tom_ph1", [0.2654, 0.3146, 0.3158][self.inst - LT]), cal("tom_ph2", [0.2705, 0.299, 0.3055][self.inst - LT]), cal("tom_ph3", [0.2056, 0.2004, 0.2005][self.inst - LT])]) {
+                self.k_acc = cal("tom_acc", [0.6305, 0.6, 0.7059][self.inst - LT]);
+                self.env[3] = Rc::new(0.033e-6, cal("tom_nt", [0.02866, 0.03557, 0.01531][self.inst - LT]) / 0.033e-6, R_SW, 0.0, dt);
+                self.f[0] = Biquad::new(FType::Low, cal("tom_nlp", [4742.0, 4429.0, 5345.0][self.inst - LT]), 0.7, sr);
+                for (v, p) in self.vco.iter_mut().zip([cal("tom_ph1", [0.2513, 0.3045, 0.3203][self.inst - LT]), cal("tom_ph2", [0.2392, 0.2917, 0.2933][self.inst - LT]), cal("tom_ph3", [0.2714, 0.2004, 0.2154][self.inst - LT])]) {
                     v.start(p);
                 }
-                self.gain = cal("tom_g", [0.5413, 0.1084, 0.1321][self.inst - LT]) / (2.2 * ib0(470e3));
+                self.gain = cal("tom_g", [0.5909, 0.2122, 0.1424][self.inst - LT]) / (2.2 * ib0(470e3));
             }
             RS => {
                 // three bridged-T resonators (C112/C113 0.01 µF, R407 470k, R394 2.2k; C115/C116
@@ -528,7 +537,8 @@ impl Circuit {
             }
         }
         for v in &mut self.vca {
-            v.br = VCA_BR[inst];
+            v.br = cal("qbr", VCA_BR[inst]);
+            v.nvt = cal("qn", VCA_NB[inst]) * VT;
         }
     }
 
@@ -585,22 +595,32 @@ impl Circuit {
             }
             SD => {
                 let vp = self.pitch.step(if trig { 1.0 } else { f32::MIN }, 0.0);
-                let f1 = pot(&SD_F0, self.tune) * cal("sd_f", 1.017) + pot(&SD_BEND, self.tune) * cal("sd_b", 1.069) * vp;
-                let f2 = f1 * (cal("sd_r", 1.677) - 0.11 * self.tune);
+                let f1 = pot(&sd_f0(), self.tune) + pot(&sd_bend(), self.tune) * vp;
+                // the same CV into C69 0.01 µF and C71 0.0068 µF: 1.47 as printed, 1.56 on the recorded machine
+                let f2 = f1 * cal("sd_r", 1.56);
                 let a = self.clamp[0].run(self.vco[0].step(f1, dt) * self.vth);
                 let b = self.clamp[1].run(self.vco[1].step(f2, dt) * self.vth);
                 let mut out = 0.0;
-                for i in 0..4 {
-                    let ib = self.vca[i].ib;
-                    let v = self.env[i].step(acc, ib);
-                    self.vca[i].base(v);
+                for i in 0..2 {
+                    // Q46 and Q49 hold C70 and C79 empty until the trigger ends
+                    let i220 = if trig { 0.0 } else { (self.env[i].v - self.vn[i]) / 220e3 };
+                    self.env[i].step(acc, i220);
+                    self.vn[i] = if trig { 0.0 } else { self.vn[i] + self.k21[i] * (i220 - self.vca[i].ib) };
+                    self.vca[i].base(self.vn[i]);
                 }
-                // During the trigger Q46 and Q49 hold the VCAs shut; C70 4700 pF and C79 0.01 µF then let them open,
-                // VCO-1 at once and VCO-2, behind 2 × 220 k, in about a millisecond.
-                let open1 = 1.0 - (-t / cal("sd_rise", 0.000481)).exp();
-                let open2 = 1.0 - (-t / cal("sd_rise2", 0.00396)).exp();
-                out += (self.vca[0].emitter(a * self.vce[0]) - self.vca[0].ib * cal("sd_dc", -1.319)) * open1;
-                out += (self.vca[1].emitter(b * self.vce[1]) - self.vca[1].ib * cal("sd_dc", -1.319)) * self.lv[0] * open2;
+                // VR7 and R254 end at IC34a, a little below ground, so the noise stops rather than fades
+                let i254 = if trig || self.env[2].v < 0.0 { 0.0 } else { cal("sd_neg", 0.03214) / (100e3 + 500e3 * pot_b(self.tone)) };
+                // (Q42, whose base current comes through R256 1 M, gives C67 less of the accent)
+                let v = self.env[2].step(if trig { self.vacc * h.powf(cal("sd_nacc", 0.6)) } else { f32::MIN }, self.vca[2].ib + i254);
+                self.vca[2].base(v);
+                let ib = self.vca[3].ib;
+                let v = self.env[3].step(acc, ib);
+                self.vca[3].base(v);
+                // the transistors' emitters face the oscillators and their collectors the mixer
+                let or = -1.0f32;
+                out += or * self.vca[0].emitter(or * a * self.vce[0]) - self.vca[0].ib * cal("sd_dc", -3.622);
+                out += (or * self.vca[1].emitter(or * b * self.vce[1]) - self.vca[1].ib * cal("sd_dc", -3.622)) * self.lv[0];
+                out = self.f[2].run(out);
                 // snappy: the noise VCAs' outputs summed by IC39b, gain set by SNAPPY (VR9 10k B)
                 let lp = self.f[0].run(noise);
                 let hp = self.f[1].run(lp);
@@ -608,7 +628,7 @@ impl Circuit {
                 // high-pass filter
                 let lo = self.cap[0].run(lp);
                 let nz = self.vca[2].emitter(lo * 0.05) * self.lv[1] + self.vca[3].emitter(hp * 0.05) * self.lv[2];
-                let nz = self.f[3].run(nz) * (pot_b(self.snappy) - 0.01 + cal("sd_s0", 0.00427)) * 2.0;
+                let nz = self.f[3].run(nz) * (pot_b(self.snappy) - 0.01 + cal("sd_s0", 0.00127)) * 2.0;
                 out += nz;
                 if t > 0.05 && self.quiet() {
                     self.live = false;
@@ -622,14 +642,14 @@ impl Circuit {
                 let v1 = self.pitch.step(src, 0.0);
                 let v2 = self.pitch2.step(src, 0.0);
                 // the VCOs wait for the end of the 2 ms trigger pulse; until then their levels are heard standing
-                let run = if t < cal("tom_wait", [0.002127, 0.002275, 0.002026][self.inst - LT]) { 0.0 } else { 1.0 };
-                let f = run * pot(&tm.f0, self.tune) * (1.0 + tm.a * cal("tom_a", [1.751, 1.478, 1.5][self.inst - LT]) * v1 + tm.b * v2);
+                let run = if t < cal("tom_wait", [0.002257, 0.002162, 0.001952][self.inst - LT]) { 0.0 } else { 1.0 };
+                let f = run * pot(&tm.f0, self.tune) * (1.0 + tm.a * cal("tom_a", [1.741, 1.565, 1.562][self.inst - LT]) * v1 + tm.b * v2);
                 // VCO-1, VCO-2 (C 0.033 µF: 0.667 ×), VCO-3 (C 0.012 µF: 1.833 ×)
                 let fs = [f, f * (0.022 / 0.033), f * (0.022 / 0.012)];
                 let mut s = [0.0f32; 3];
                 // C24 0.01 µF keeps Q18 on for a while: R102 1 k beside R103 10 k drives VCO-1's diodes harder, so it
                 // starts nearly square
-                self.clamp[0].gi = if t < cal("tom_sq", [0.003, 0.01131, 0.01369][self.inst - LT]) { 1.0 / 909.0 } else { 1.0 / 10e3 };
+                self.clamp[0].gi = if t < cal("tom_sq", [0.003, 0.01512, 0.01397][self.inst - LT]) { 1.0 / 909.0 } else { 1.0 / 10e3 };
                 for i in 0..3 {
                     s[i] = self.clamp[i].run(self.vco[i].step(fs[i], dt) * self.vth);
                 }
@@ -648,14 +668,16 @@ impl Circuit {
                     self.env[1].v = vinf + (e1 - vinf) * self.k1;
                 }
                 self.vca[0].base(self.env[1].v);
-                let hiss = self.f[0].run(noise) * self.env[3].v * cal("tom_n", [0.005718, 0.004159, 0.002146][self.inst - LT]);
+                let hiss = self.f[0].run(noise) * self.env[3].v * cal("tom_n", [0.003685, 0.003887, 0.003503][self.inst - LT]);
                 let v3 = self.env[2].step(acc, self.vca[2].ib);
                 self.vca[2].base(v3);
                 let mut out = 0.0;
+                // emitters towards the oscillators, as in the snare
+                let tor = -1.0f32;
                 for i in 0..3 {
                     // the tom noise joins VCO-3 at its VCA (R114 22 k)
                     let v = s[i] * self.vce[i] + if i == 2 { hiss } else { 0.0 };
-                    out += self.vca[i].emitter(v) * self.lv[i];
+                    out += (tor * self.vca[i].emitter(tor * v) - self.vca[i].ib * cal("tom_dc", [-0.02937, 2.327, 1.729][self.inst - LT])) * self.lv[i];
                 }
                 self.env[3].step(if trig { h } else { f32::MIN }, 0.0);
                 if t > 0.05 && self.quiet() {
