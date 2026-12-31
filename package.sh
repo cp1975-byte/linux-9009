@@ -30,17 +30,14 @@ install -m 644 packaging/linux9009.png "$ROOT/usr/share/icons/hicolor/256x256/ap
 install -m 644 README.md "$ROOT/usr/share/doc/$NAME/README.md"
 install -m 644 LICENSE "$ROOT/usr/share/doc/$NAME/LICENSE"
 install -m 644 assets/fonts/LICENSE-LiberationSans.txt "$ROOT/usr/share/doc/$NAME/LICENSE-LiberationSans.txt"
-# the complete, unchanged sample set the hi-hats and cymbals come from (its terms ask for the whole set)
-mkdir -p "$ROOT/usr/share/$NAME"
-cp -r assets/rob-roy-909 "$ROOT/usr/share/$NAME/rob-roy-909"
-find "$ROOT/usr/share/$NAME" -type f -exec chmod 644 {} +; find "$ROOT/usr/share/$NAME" -type d -exec chmod 755 {} +
+install -m 644 assets/tr909-samples/AUDIOREALISM-README.txt "$ROOT/usr/share/doc/$NAME/AUDIOREALISM-README.txt"
 cat > "$ROOT/usr/share/doc/$NAME/copyright" <<EOF
 LINUX-9009, copyright (C) 2026 cp1975-byte
 Source: https://github.com/cp1975-byte/linux-9009
 License: GPL-3.0-or-later. The full text is in LICENSE, next to this file.
-The hi-hat and cymbal samples built into the program are the free "Rhythm Composer Samples" set by
-Rob Roy Recordings (1995), included unchanged and not for profit, under the terms in
-/usr/share/linux9009/rob-roy-909/TR909SET.TXT, together with the complete set. They are not covered by the GPL.
+The hi-hat and cymbal recordings built into the program come from AudioRealism's TR-909 sample pack
+(www.audiorealism.se), which may be used in any way: see AUDIOREALISM-README.txt, next to this file. They are not
+covered by the GPL.
 The bold typeface built into the program is Liberation Sans Bold (Red Hat, Google), under the SIL Open Font
 License 1.1: see LICENSE-LiberationSans.txt, next to this file.
 EOF
@@ -115,7 +112,6 @@ cp -a $R/root/usr %{buildroot}/
 /usr/share/applications/linux9009.desktop
 /usr/share/icons/hicolor/256x256/apps/linux9009.png
 /usr/share/doc/$NAME
-/usr/share/$NAME
 EOF
     "$RPMBUILD" --quiet --define "_topdir $R" --define "_rpmdir $R/RPMS" -bb "$R/SPECS/$NAME.spec"
     cp "$R"/RPMS/x86_64/*.rpm "$OUT/${NAME}-${VERSION}-1.x86_64.rpm"
@@ -135,7 +131,7 @@ install -m 755 "$SO" "$T/LINUX-9009.clap"
 install -m 755 "$APP" "$T/linux9009"
 install -m 755 packaging/install.sh "$T/install.sh"
 install -m 644 packaging/linux9009.desktop packaging/linux9009.png README.md LICENSE assets/fonts/LICENSE-LiberationSans.txt "$T/"
-cp -r assets/rob-roy-909 "$T/rob-roy-909"; find "$T/rob-roy-909" -type f -exec chmod 644 {} +
+install -m 644 assets/tr909-samples/AUDIOREALISM-README.txt "$T/"
 tar -C "$WORK" --owner=0 --group=0 -czf "$OUT/LINUX-9009-$VERSION-linux-x86_64.tar.gz" "$(basename "$T")"
 
 (cd "$OUT" && sha256sum * > SHA256SUMS)

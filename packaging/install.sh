@@ -29,8 +29,6 @@ install -m 755 linux9009 "$BIN/linux9009"
 install -m 644 linux9009.desktop "$SHARE/applications/linux9009.desktop"
 install -m 644 linux9009.png "$SHARE/icons/hicolor/256x256/apps/linux9009.png"
 rm -rf "$SHARE/linux9009/rob-roy-909"
-mkdir -p "$SHARE/linux9009"
-cp -r rob-roy-909 "$SHARE/linux9009/rob-roy-909"
 # LINUX-9009 was called LINUX-909 before 2.0: remove that one
 rm -rf "$VST3/LINUX-909.vst3" "$SHARE/linux909"
 rm -f "$CLAP/LINUX-909.clap" "$BIN/linux909" "$SHARE/applications/linux909.desktop" "$SHARE/icons/hicolor/256x256/apps/linux909.png"

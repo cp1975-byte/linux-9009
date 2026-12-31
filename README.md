@@ -7,8 +7,8 @@ shuffle and four scales. There are also per-instrument sub outputs, MIDI in and 
 and 128 patterns and 128 kits per bank. It comes with **CLASSICS**, a bank of well-known dance-music grooves.
 
 The analogue voices are simulated part by part (capacitors, oscillators, transistor VCAs, resonators). The
-hi-hats and cymbals play the free 1995 sample set by Rob Roy Recordings, which is built in, so the downloaded app
-and plug-in have every sound (see "The hi-hat and cymbal samples" below). There is no code, graphics or presets
+hi-hats and cymbals play built-in recordings of a real machine (on the original they are digital recordings too), so
+the downloaded app and plug-in have every sound (see "The hi-hat and cymbal samples" below). There is no code, graphics or presets
 from any manufacturer.
 
 LINUX-9009 was called LINUX-909 until version 1.4. It is independent software, not affiliated with, authorised or
@@ -23,6 +23,35 @@ endorsed by Roland Corporation.
 </details>
 
 ## What's new
+
+### 2.6.0
+
+- **Every sound is much closer to a real TR-909.** Each circuit was checked again against Roland's service manual and
+  fitted to the waveforms of 96 kHz recordings, attack included. Average difference from the real machine, over the
+  same hits (weighted rms, dB):
+
+  | Voice | 2.5.0 | 2.6.0 |
+  |---|---|---|
+  | Bass drum | 3.9 | 2.4 |
+  | Snare | 5.9 | 3.2 |
+  | Low / mid / high tom | 5.1 / 5.5 / 5.7 | 3.1 / 2.9 / 2.9 |
+  | Rim shot | 4.1 | 1.4 |
+  | Hand clap | 10.5 | 3.7 |
+  | Closed / open hat | 6.8 / 4.1 | 1.2 / 0.1 |
+  | Crash / ride | 2.8 / 4.8 | 0.1 / 0.2 |
+
+- **Bass drum:** the click is the resonant filter of the schematic (about 5 kHz) instead of a burst of noise. As on the
+  machine, the sound starts when the 2 ms trigger pulse ends.
+- **Snare:** the two noise paths were swapped; the second oscillator now fades in as its VCA opens.
+- **Toms:** both DECAY capacitors, the harder first cycles, and the noise through the third oscillator's VCA.
+- **Rim shot:** the resonators are driven by the trigger's real pulse.
+- **Hand clap:** its coupling capacitor (C58) takes out the rumble between the claps; the reverb has its own filter.
+- **VCAs:** the transistors' high reverse gain, which shapes how every drum bends when it is loud.
+- **Hi-hats, crash and ride** play new recordings of a real machine, with eleven TUNE positions for the cymbals. The
+  ride rings to its end instead of stopping after half a second. They replace the 1995 Rob Roy set.
+- **Stereo** in new kits follows the hardware's mixing resistors.
+- **Good to know:** existing projects will sound different. The PLUG-IN voice model keeps its drums but plays the new
+  hats and cymbals.
 
 ### 2.5.0
 
@@ -308,12 +337,11 @@ welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### The hi-hat and cymbal samples
 
-The hi-hats and cymbals come from the free "Rhythm Composer Samples" set by Rob Roy Recordings (1995), recorded
-from the original drum machine. Its author writes that anyone may copy and share the set free of charge, as long as
-it stays complete and unchanged and is not sold. So the complete set is included as it comes, with its
-`TR909SET.TXT`, in [assets/rob-roy-909](assets/rob-roy-909) and in every package. The samples are not covered by the
-GPL, and you may not sell them or anything that includes them. `cargo build --no-default-features` builds without
-them (GPL code only); the hats and cymbals are then synthesised.
+The hi-hats and cymbals come from AudioRealism's TR-909 sample pack ([audiorealism.se](https://www.audiorealism.se)),
+recorded from a real machine's separate outputs at 96 kHz. Its readme says: "You can use this sample pack in any way
+you desire". The recordings used here are in [assets/tr909-samples](assets/tr909-samples), trimmed and stored as
+16 bit, with that readme. They are not covered by the GPL. `cargo build --no-default-features` builds without them
+(GPL code only); the hats and cymbals are then synthesised.
 
 ### Your own hi-hat and cymbal recordings
 

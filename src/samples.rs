@@ -2,15 +2,16 @@
 // LINUX-9009, an analogue-style drum machine. Copyright (C) 2026 cp1975-byte and contributors.
 
 //! The hi-hats and cymbals of the original machine are 6-bit PCM samples in ROM. Here they play from
-//! the free "Rhythm Composer Samples" set by Rob Roy Recordings (1995), built in and kept unchanged
-//! in assets/rob-roy-909 together with its TR909SET.TXT (free to copy and distribute unmodified, not
-//! for profit). Positions 0, 2, 4, 6, 8 and 10 of the DECAY (hats) or TUNE (cymbals) knob were recorded.
+//! 24-bit, 96 kHz recordings of a real TR-909's separate outputs, from AudioRealism's TR-909 sample pack,
+//! whose readme says "You can use this sample pack in any way you desire" (assets/tr909-samples; trimmed,
+//! levelled and stored as 16 bit). The closed hat was recorded at five DECAY positions, the open hat at the
+//! longest, the cymbals at eleven TUNE positions.
 //!
 //! You can play other recordings instead: put WAV files in `~/.local/share/linux9009/hat-samples/`
 //! (or `$XDG_DATA_HOME/linux9009/hat-samples/`; on Windows `%LOCALAPPDATA%\linux9009\hat-samples`), six per sound for knob positions 0, 20 … 100 %:
 //! `ch-0.wav` … `ch-5.wav`, `oh-…`, `crash-…`, `ride-…`, or a set with the 1995 file names
 //! (`hhcd0` … `hhcda`, `hhod…`, `cshd…`, `rided…`, any case, loose or in subfolders).
-//! Without the `rob-roy-samples` feature and without such a folder, the hats and cymbals are
+//! Without the `machine-samples` feature and without such a folder, the hats and cymbals are
 //! synthesised. Everything is read once, when the first engine starts (never on the audio thread).
 
 use std::collections::HashMap;
@@ -24,6 +25,8 @@ pub struct Set {
     pub rc: Vec<Vec<f32>>,
     /// sample rate of the recordings
     pub rate: f32,
+    /// the program's own recordings, not the user's
+    pub built_in: bool,
 }
 
 /// Read a PCM WAV (8, 16 or 24 bit, mono or stereo → mono) into floats, with its sample rate.
@@ -127,52 +130,44 @@ pub fn get() -> &'static Set {
             let mut rate = set.rate;
             let mine = [six(&f, "ch", "hhcd", &mut rate), six(&f, "oh", "hhod", &mut rate), six(&f, "crash", "cshd", &mut rate), six(&f, "ride", "rided", &mut rate)];
             if mine.iter().any(|v| !v[0].is_empty()) {
+                // the built-in ones that stay are brought to the rate of the user's files
+                let step = set.rate / rate;
+                let fit = |v: Vec<Vec<f32>>| -> Vec<Vec<f32>> {
+                    v.iter()
+                        .map(|x| (0..(x.len() as f32 / step) as usize).map(|n| { let p = n as f32 * step; let i = p as usize; let a = x[i.min(x.len() - 1)]; a + (x.get(i + 1).copied().unwrap_or(0.0) - a) * p.fract() }).collect())
+                        .collect()
+                };
                 let [ch, oh, cc, rc] = mine;
-                let pick = |m: Vec<Vec<f32>>, b: Vec<Vec<f32>>| if m[0].is_empty() { b } else { m };
-                set = Set { ch: pick(ch, set.ch), oh: pick(oh, set.oh), cc: pick(cc, set.cc), rc: pick(rc, set.rc), rate };
+                let pick = |m: Vec<Vec<f32>>, b: Vec<Vec<f32>>| if m[0].is_empty() { fit(b) } else { m };
+                set = Set { ch: pick(ch, set.ch), oh: pick(oh, set.oh), cc: pick(cc, set.cc), rc: pick(rc, set.rc), rate, built_in: false };
             }
         }
         set
     })
 }
 
-#[cfg(feature = "rob-roy-samples")]
-macro_rules! six_in {
-    ($p:literal) => {
-        [
-            include_bytes!(concat!("../assets/rob-roy-909/", $p, "0.WAV")).as_slice(),
-            include_bytes!(concat!("../assets/rob-roy-909/", $p, "2.WAV")).as_slice(),
-            include_bytes!(concat!("../assets/rob-roy-909/", $p, "4.WAV")).as_slice(),
-            include_bytes!(concat!("../assets/rob-roy-909/", $p, "6.WAV")).as_slice(),
-            include_bytes!(concat!("../assets/rob-roy-909/", $p, "8.WAV")).as_slice(),
-            include_bytes!(concat!("../assets/rob-roy-909/", $p, "A.WAV")).as_slice(),
-        ]
-    };
+#[cfg(feature = "machine-samples")]
+macro_rules! wavs {
+    ($p:literal, $($k:literal)+) => { [$(include_bytes!(concat!("../assets/tr909-samples/", $p, "-", $k, ".wav")).as_slice()),+] };
 }
 
-/// The built-in Rob Roy set (the `rob-roy-samples` feature, on by default).
-#[cfg(feature = "rob-roy-samples")]
+/// The built-in recordings (the `machine-samples` feature, on by default).
+#[cfg(feature = "machine-samples")]
 fn built_in() -> Set {
-    let mut rate = 44_100.0;
-    let mut load = |files: [&[u8]; 6]| {
-        files
-            .iter()
-            .map(|f| match parse_wav(f) {
-                Some((x, r)) => {
-                    rate = r;
-                    x
-                }
-                None => Vec::new(),
-            })
-            .collect::<Vec<_>>()
-    };
-    let (ch, oh, cc, rc) = (load(six_in!("HHCD")), load(six_in!("HHOD")), load(six_in!("CSHD")), load(six_in!("RIDED")));
-    Set { ch, oh, cc, rc, rate }
+    let load = |files: &[&[u8]]| files.iter().map(|f| parse_wav(f).map(|(x, _)| x).unwrap_or_default()).collect::<Vec<_>>();
+    Set {
+        ch: load(&wavs!("closed", "0" "25" "50" "75" "100")),
+        oh: load(&wavs!("open", "100")),
+        cc: load(&wavs!("crash", "0" "10" "20" "30" "40" "50" "60" "70" "80" "90" "100")),
+        rc: load(&wavs!("ride", "0" "10" "20" "30" "40" "50" "60" "70" "80" "90" "100")),
+        rate: 96_000.0,
+        built_in: true,
+    }
 }
 
 /// A build of GPL code only: no recordings, the hats and cymbals are synthesised.
-#[cfg(not(feature = "rob-roy-samples"))]
+#[cfg(not(feature = "machine-samples"))]
 fn built_in() -> Set {
     let none = || vec![Vec::new(); 6];
-    Set { ch: none(), oh: none(), cc: none(), rc: none(), rate: 44_100.0 }
+    Set { ch: none(), oh: none(), cc: none(), rc: none(), rate: 44_100.0, built_in: true }
 }

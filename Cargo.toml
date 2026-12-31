@@ -1,6 +1,6 @@
 [package]
 name = "linux9009"
-version = "2.5.0"
+version = "2.6.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/cp1975-byte/linux-9009"
@@ -20,10 +20,10 @@ name = "linux9009"
 path = "src/main.rs"
 
 [features]
-# The free Rob Roy Recordings hi-hat and cymbal samples (not GPL, see assets/rob-roy-909/TR909SET.TXT).
+# The hi-hat and cymbal recordings of a real machine (not GPL, see assets/tr909-samples/AUDIOREALISM-README.txt).
 # `cargo build --no-default-features` makes a build of GPL code only, with synthesised hi-hats and cymbals.
-default = ["rob-roy-samples"]
-rob-roy-samples = []
+default = ["machine-samples"]
+machine-samples = []
 # developer hook for the calibration scripts (lets an environment variable replace circuit values)
 calibrate = []
 

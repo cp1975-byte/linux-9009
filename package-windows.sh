@@ -22,8 +22,7 @@ cp "$DLL" "$WORK/$DIR/LINUX-9009.clap"
 cp README.md LICENSE "$WORK/$DIR/"
 sed 's/$/\r/' packaging/INSTALL-WINDOWS.txt > "$WORK/$DIR/INSTALL.txt"
 cp assets/fonts/LICENSE-LiberationSans.txt "$WORK/$DIR/"
-# the complete, unchanged sample set the hi-hats and cymbals come from (its terms ask for the whole set)
-cp -r assets/rob-roy-909 "$WORK/$DIR/rob-roy-909"
+cp assets/tr909-samples/AUDIOREALISM-README.txt "$WORK/$DIR/"
 rm -f "$OUT/$DIR.zip"
 (cd "$WORK" && python3 -I -m zipfile -c "$OUT/$DIR.zip" "$DIR")
 makensis -V2 -INPUTCHARSET UTF8 -DVERSION="$VERSION" -DSRC="$WORK/$DIR" -DOUT="$OUT/$DIR-setup.exe" packaging/installer.nsi

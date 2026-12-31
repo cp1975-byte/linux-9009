@@ -178,7 +178,9 @@ impl Default for Kit {
             tone: 0.5,
             snappy: 0.5,
             gain: [0.5; NI],
-            pan: [0.5, 0.5, 0.384, 0.5, 0.62, 0.5, 0.5, 0.659, 0.659, 0.541, 0.384],
+            // the jack board's mixing resistors (service manual p.12): 8.2 k / 15 k for LT, HT, the hats and the ride,
+            // 12 k / 10 k for the crash, 12 k / 12 k for the rest
+            pan: [0.5, 0.5, 0.319, 0.5, 0.681, 0.5, 0.5, 0.681, 0.681, 0.558, 0.319],
         }
     }
 }
@@ -290,7 +292,7 @@ fn yes() -> bool {
 /// Accent boost measured on the original hardware (level of the first 50 ms, dB) for TOTAL ACCENT 0, 20 … 100 %,
 /// and how strongly each instrument follows it (BD SD LT MT HT RS CP CH OH CC RC).
 const HW_ACCENT_DB: [f32; 6] = [0.0, 1.1, 2.3, 4.0, 5.6, 6.3];
-const HW_ACCENT_SCALE: [f32; NI] = [1.06, 0.97, 1.1, 1.1, 1.1, 0.67, 0.79, 1.1, 1.1, 1.25, 1.25];
+const HW_ACCENT_SCALE: [f32; NI] = [1.06, 0.97, 1.1, 1.1, 1.1, 0.52, 0.79, 1.1, 1.1, 1.25, 1.25];
 
 /// Measured voicing: the instruments' levels against the bass drum as on the original hardware (dB → gain):
 /// BD 0, SD +1.0, LT -1.1, MT -2.3, HT -1.0, RS -0.3, CP +5.7, CH +13.4, OH +5.7, CC +1.3, RC -1.7 dB.

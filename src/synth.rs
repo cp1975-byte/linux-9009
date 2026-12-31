@@ -150,6 +150,8 @@ pub struct Voice {
     smp_w: f32,
     smp_pos: f64,
     smp_step: f64,
+    /// playing the built-in hat recordings (the user's own are shaped a little differently)
+    own: bool,
     /// the machine's one noise source, shared by the snare, clap, bass-drum attack and toms
     /// (service manual: a single noise generator feeds them all); set by the engine each sample
     pub shared_noise: f32,
@@ -184,8 +186,16 @@ fn cym_rate(tune: f32, at0: f32, at1: f32) -> f32 {
     }
 }
 
+/// The ROM clock along the cymbals' TUNE knob, against TUNE 0, measured between the eleven recordings.
+fn rom_rate(tune: f32) -> f32 {
+    const R: [f32; 11] = [1.0, 1.011, 1.074, 1.153, 1.221, 1.307, 1.389, 1.499, 1.661, 1.850, 1.916];
+    let x = tune.clamp(0.0, 1.0) * 10.0;
+    let i = (x as usize).min(9);
+    R[i] + (R[i + 1] - R[i]) * (x - i as f32)
+}
+
 /// Level of the recorded hats/cymbals so the default kit matches the original plug-in.
-const SMP_GAIN: [f32; 11] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.19, 0.21, 0.34, 0.12];
+const SMP_GAIN: [f32; 11] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3011, 0.4702, 0.7104, 0.2086];
 
 /// Levels of the measured voices, set so the default kit plays as loud as before.
 const HW_CLICK: f32 = 1.05;
@@ -223,6 +233,7 @@ impl Voice {
             smp_w: 0.0,
             smp_pos: 0.0,
             smp_step: 1.0,
+            own: false,
             shared_noise: 0.0,
             acc: 0.0,
             cir: crate::circuit::Circuit::default(),
@@ -267,19 +278,21 @@ impl Voice {
         let set = crate::samples::get();
         let base = (set.rate / sr) as f64;
         match self.inst {
-            CH | OH if p.hw && !set.ch[5].is_empty() && !set.oh[5].is_empty() => {
+            CH | OH if p.hw && set.ch.last().is_some_and(|v| !v.is_empty()) && set.oh.last().is_some_and(|v| !v.is_empty()) => {
                 // measured voice model: each hat plays its longest recording (no crossfade between
                 // two recordings, which phased), shaped by real 909 decay envelopes in next()
-                let v = if self.inst == CH { &set.ch[5] } else { &set.oh[5] };
+                let v = if self.inst == CH { &set.ch[set.ch.len() - 1] } else { &set.oh[set.oh.len() - 1] };
+                self.own = set.built_in;
                 self.smp = [Some(v.as_slice()), None];
                 self.smp_w = 0.0;
                 self.smp_step = base;
             }
             CH | OH => {
                 let v = if self.inst == CH { &set.ch } else { &set.oh };
-                let x = (p.decay * 5.0).clamp(0.0, 5.0);
-                let i0 = (x.floor() as usize).min(5);
-                let i1 = (i0 + 1).min(5);
+                let last = v.len() - 1;
+                let x = p.decay.clamp(0.0, 1.0) * last as f32;
+                let i0 = (x.floor() as usize).min(last);
+                let i1 = (i0 + 1).min(last);
                 if !v[i0].is_empty() && !v[i1].is_empty() {
                     self.smp = [Some(v[i0].as_slice()), Some(v[i1].as_slice())];
                     self.smp_w = x - i0 as f32;
@@ -288,11 +301,11 @@ impl Voice {
             }
             CC | RC => {
                 let (v, a0, a1) = if self.inst == CC { (&set.cc, 0.75, 1.47) } else { (&set.rc, 0.78, 1.33) };
-                let x = (p.tune * 5.0).clamp(0.0, 5.0);
-                let i = (x.round() as usize).min(5);
+                let last = v.len() - 1;
+                let i = ((p.tune.clamp(0.0, 1.0) * last as f32).round() as usize).min(last);
                 if !v[i].is_empty() {
                     // the nearest recorded TUNE position, played faster/slower for the rest
-                    let corr = cym_rate(p.tune, a0, a1) / cym_rate(i as f32 / 5.0, a0, a1);
+                    let corr = if set.built_in { rom_rate(p.tune) / rom_rate(i as f32 / last as f32) } else { cym_rate(p.tune, a0, a1) / cym_rate(i as f32 / last as f32, a0, a1) };
                     self.smp = [Some(v[i].as_slice()), None];
                     self.smp_w = 0.0;
                     self.smp_step = base * corr as f64;
@@ -407,9 +420,9 @@ impl Voice {
             if p.hw && (self.inst == CH || self.inst == OH) {
                 // the VCA envelope measured on the original hardware, over the recording's own envelope
                 let (target, src) = if self.inst == CH {
-                    (curve(&hwt::CH_ENV, p.decay, t), curve(&hwt::HAT_CH_SRC_ENV, 0.0, t))
+                    (curve(&hwt::CH_ENV, p.decay, t), if self.own { curve(&hwt::CH_ENV, 1.0, t) } else { curve(&hwt::HAT_CH_SRC_ENV, 0.0, t) })
                 } else {
-                    (curve(&hwt::OH_ENV, p.decay, t), curve(&hwt::HAT_SRC_ENV, 0.0, t))
+                    (curve(&hwt::OH_ENV, p.decay, t), if self.own { curve(&hwt::OH_ENV, 1.0, t) } else { curve(&hwt::HAT_SRC_ENV, 0.0, t) })
                 };
                 if target < -85.0 {
                     self.active = false;
@@ -417,10 +430,11 @@ impl Voice {
                 }
                 let g = db((target - src).min(6.0));
                 let left = (a.len() as f64 - self.smp_pos) / self.smp_step / sr as f64;
-                v = self.f3.run(v) * g * (left as f32 / 0.02).min(1.0);
+                let x = if self.own { v } else { self.f3.run(v) };
+                v = x * g * (left as f32 / 0.02).min(1.0);
             } else if self.inst == OH {
                 v *= (-t / (0.01 * (8.74 * p.decay).exp())).exp();
-            } else if self.inst == RC {
+            } else if self.inst == RC && !p.hw {
                 let end = 0.5;
                 if t >= end {
                     self.active = false;

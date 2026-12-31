@@ -16,9 +16,8 @@ To remove it, delete the same folder or file.
 
 Your banks and exports are kept in "LINUX-9009 Banks" and "LINUX-9009 Exports" inside your user folder.
 
-The folder rob-roy-909 holds the free sample set the hi-hats and cymbals come from, complete and
-unchanged, as its author asks (see TR909SET.TXT). It is built into the plug-in, so you don't have to
-copy it. It is not covered by the GPL and may not be sold.
+The hi-hats and cymbals are recordings of a real machine from AudioRealism's free sample pack (see
+AUDIOREALISM-README.txt). They are built into the plug-in, so there is nothing else to copy.
 
 It needs Windows 10 or 11 and a graphics driver with OpenGL 3.2 or newer.
 The stand-alone app is only available for Linux.

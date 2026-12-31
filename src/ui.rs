@@ -1722,7 +1722,7 @@ fn about_window(ui: &Ui, cv: Cv, info: &DrawInfo) {
         text(ui, cv, 104.0, 266.0 + k as f32 * 32.0, l, 15.5, INK, Align2::LEFT_CENTER);
     }
     section_bar(ui, cv, 70.0, 910.0, 404.0, "CREDITS");
-    text(ui, cv, 86.0, 438.0, "Hats and cymbals: the free 1995 sample set by Rob Roy Recordings, unchanged, not for profit.", 15.0, INK, Align2::LEFT_CENTER);
+    text(ui, cv, 86.0, 438.0, "Hats and cymbals: recordings of a real TR-909 from AudioRealism's free sample pack.", 15.0, INK, Align2::LEFT_CENTER);
     text(ui, cv, 86.0, 461.0, "Bold type: Liberation Sans, by Red Hat and Google, under the SIL Open Font License 1.1.", 15.0, INK, Align2::LEFT_CENTER);
     text(ui, cv, 86.0, 484.0, "Independent software, not affiliated with or endorsed by Roland Corporation.", 15.0, INK, Align2::LEFT_CENTER);
     let st = cv.r(70.0, 510.0, 910.0, 546.0);

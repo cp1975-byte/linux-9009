@@ -37,4 +37,4 @@ Please keep pull requests small and focused, run `cargo test` first, and add a l
 notes in your pull request. New patterns and kits for the CLASSICS bank are welcome. Write them yourself; don't copy
 them from commercial products.
 
-Don't add audio recordings, graphics or presets taken from other products, or anything else you don't have the right to share. The only recordings are the free Rob Roy sample set in assets/rob-roy-909, which must stay complete and unchanged (see its TR909SET.TXT).
+Don't add audio recordings, graphics or presets taken from other products, or anything else you don't have the right to share. The only recordings are the hi-hats and cymbals in assets/tr909-samples, from AudioRealism's free TR-909 pack (see its AUDIOREALISM-README.txt).
