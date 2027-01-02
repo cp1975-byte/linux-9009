@@ -1,6 +1,6 @@
 ﻿; Windows installer for LINUX-9009 (NSIS). package-windows.sh runs it:
 ;   makensis -DVERSION=x.y.z -DSRC=<unpacked zip folder> -DOUT=<installer.exe> packaging/installer.nsi
-; Installs the plug-ins where every DAW looks for them, for all users, with an uninstaller.
+; Installs the stand-alone app, and the plug-ins where every DAW looks for them, for all users, with an uninstaller.
 Unicode true
 !include MUI2.nsh
 !include x64.nsh
@@ -37,14 +37,15 @@ VIAddVersionKey LegalCopyright "Copyright (C) 2026 cp1975-byte, GPL-3.0-or-later
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Portuguese"
 !insertmacro MUI_LANGUAGE "PortugueseBR"
-LangString DONE ${LANG_ENGLISH} "${NAME} is installed. Open your DAW and rescan the plug-ins: it is listed as ${NAME}, an instrument."
-LangString DONE ${LANG_PORTUGUESE} "O ${NAME} está instalado. Abra a sua DAW e volte a procurar os plugins: aparece como ${NAME}, um instrumento."
-LangString DONE ${LANG_PORTUGUESEBR} "O ${NAME} está instalado. Abra a sua DAW e procure os plugins de novo: aparece como ${NAME}, um instrumento."
+LangString DONE ${LANG_ENGLISH} "${NAME} is installed. To use it in your DAW, rescan the plug-ins: it is listed as ${NAME}, an instrument. The stand-alone app is in the Start menu."
+LangString DONE ${LANG_PORTUGUESE} "O ${NAME} está instalado. Para o usar na sua DAW, volte a procurar os plugins: aparece como ${NAME}, um instrumento. A aplicação está no menu Iniciar."
+LangString DONE ${LANG_PORTUGUESEBR} "O ${NAME} está instalado. Para usá-lo na sua DAW, procure os plugins de novo: aparece como ${NAME}, um instrumento. O aplicativo está no menu Iniciar."
 LangString NEED ${LANG_ENGLISH} "${NAME} needs 64-bit Windows 10 or 11."
 LangString NEED ${LANG_PORTUGUESE} "O ${NAME} precisa do Windows 10 ou 11 de 64 bits."
 LangString NEED ${LANG_PORTUGUESEBR} "O ${NAME} precisa do Windows 10 ou 11 de 64 bits."
 
 Function .onInit
+  SetShellVarContext all
   ${IfNot} ${RunningX64}
   ${OrIfNot} ${AtLeastWin10}
     MessageBox MB_ICONSTOP "$(NEED)" /SD IDOK
@@ -54,8 +55,15 @@ Function .onInit
 FunctionEnd
 
 Function un.onInit
+  SetShellVarContext all
   SetRegView 64
 FunctionEnd
+
+Section "Stand-alone app"
+  SetOutPath "$INSTDIR"
+  File "${SRC}/${NAME}.exe"
+  CreateShortCut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\${NAME}.exe"
+SectionEnd
 
 Section "VST3"
   SetOutPath "$COMMONFILES64\VST3\${NAME}.vst3\Contents\x86_64-win"
@@ -91,6 +99,8 @@ SectionEnd
 ; Banks and exports in the person's own folder are never touched.
 Section "Uninstall"
   RMDir /r "$COMMONFILES64\VST3\${NAME}.vst3"
+  Delete "$SMPROGRAMS\${NAME}.lnk"
+  Delete "$INSTDIR\${NAME}.exe"
   Delete "$COMMONFILES64\CLAP\${NAME}.clap"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\README.md"

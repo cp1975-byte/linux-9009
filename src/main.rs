@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // LINUX-9009, an analogue-style drum machine. Copyright (C) 2026 cp1975-byte and contributors.
 
-//! LINUX-9009 rhythm composer: stand-alone drum machine for Linux.
+//! LINUX-9009 rhythm composer: stand-alone drum machine.
 
+// no console window next to the app on Windows
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+#[cfg_attr(windows, path = "audio_win.rs")]
 mod audio;
+#[cfg_attr(windows, path = "midi_win.rs")]
 mod midi;
 
 use linux9009::{engine, ui};
@@ -14,6 +19,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 fn save_path() -> PathBuf {
+    if let (true, Some(dir)) = (cfg!(windows), std::env::var_os("APPDATA")) {
+        return PathBuf::from(dir).join("LINUX-9009").join("state.json");
+    }
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
@@ -230,6 +238,9 @@ fn main() -> eframe::Result<()> {
         .with_app_id("linux9009")
         .with_inner_size([ui::W * scale, h * scale])
         .with_min_inner_size([640.0, 260.0]);
+    if let Ok(icon) = eframe::icon_data::from_png_bytes(include_bytes!("../packaging/linux9009.png")) {
+        viewport = viewport.with_icon(icon);
+    }
     if screenshot.is_some() {
         viewport = viewport.with_active(false);
         #[cfg(target_os = "windows")]

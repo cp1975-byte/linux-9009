@@ -1,6 +1,6 @@
 # LINUX-9009
 
-A drum machine for Linux and Windows: a VST3 + CLAP plug-in, and a stand-alone app for Linux, in the style of the classic mid-80s analogue
+A drum machine for Linux and Windows: a VST3 + CLAP plug-in and a stand-alone app, in the style of the classic mid-80s analogue
 drum machines. It has 11 voices: bass drum, snare, three toms, rim shot, hand clap, two hi-hats, crash and ride.
 The step sequencer has variations A–H, accent, weak beats, flam, sub steps, a last step for each instrument,
 shuffle and four scales. There are also per-instrument sub outputs, MIDI in and MIDI learn, MIDI/WAV export,
@@ -23,6 +23,14 @@ endorsed by Roland Corporation.
 </details>
 
 ## What's new
+
+### 2.8.0
+
+- **Stand-alone app for Windows.** LINUX-9009 now runs without a DAW on Windows too, as it did on Linux. It plays through
+  the default sound device, follows it when you change it, and listens to your MIDI devices. The installer puts it in the
+  Start menu; in the `.zip` it is `LINUX-9009.exe`.
+- **MEMORY SELECT is easier to leave.** It has a proper close button, a click outside closes it, and it goes back to the
+  panel by itself once a pattern or kit is loaded (READ, Enter or double-click).
 
 ### 2.7.0
 
@@ -276,11 +284,12 @@ endorsed by Roland Corporation.
 ## Install on Windows
 
 1. Download `LINUX-9009-*-windows-x86_64-setup.exe` from the [latest release](https://github.com/cp1975-byte/linux-9009/releases/latest).
-2. Run it. It installs the VST3 and CLAP plug-ins and adds an uninstaller to the Windows settings. The installer isn't
+2. Run it. It installs the stand-alone app, the VST3 and CLAP plug-ins, and an uninstaller. The installer isn't
    signed, so Windows may say "Windows protected your PC": click *More info*, then *Run anyway*.
-3. Rescan plug-ins in your DAW.
+3. Open LINUX-9009 from the Start menu, or rescan plug-ins in your DAW.
 
-To install by hand, use the `.zip` instead and copy the plug-in your DAW uses:
+To install by hand, use the `.zip` instead. `LINUX-9009.exe` is the stand-alone app and runs from any folder. For the plug-in, copy the one
+your DAW uses:
 
 - **VST3**: the whole `LINUX-9009.vst3` folder to `C:\Program Files\Common Files\VST3\`
 - **CLAP**: the file `LINUX-9009.clap` to `C:\Program Files\Common Files\CLAP\`

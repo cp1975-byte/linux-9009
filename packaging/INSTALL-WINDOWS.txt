@@ -1,6 +1,13 @@
 LINUX-9009 for Windows (64-bit)
 ============================
 
+STAND-ALONE APP
+
+Double-click  LINUX-9009.exe . It can stay in any folder. It plays through the default sound
+device and listens to your MIDI devices.
+
+PLUG-IN FOR YOUR DAW
+
 1. Close your DAW.
 2. Copy the plug-in your DAW uses. Windows asks for permission; that is normal.
 
@@ -13,6 +20,7 @@ LINUX-9009 for Windows (64-bit)
 3. Open your DAW and rescan the plug-ins. It is listed as LINUX-9009, an instrument.
 
 To remove it, delete the same folder or file.
+The app keeps its settings in  %APPDATA%\LINUX-9009 .
 
 Your banks and exports are kept in "LINUX-9009 Banks" and "LINUX-9009 Exports" inside your user folder.
 
@@ -20,7 +28,6 @@ The hi-hats and cymbals are recordings of a real machine from AudioRealism's fre
 AUDIOREALISM-README.txt). They are built into the plug-in, so there is nothing else to copy.
 
 It needs Windows 10 or 11 and a graphics driver with OpenGL 3.2 or newer.
-The stand-alone app is only available for Linux.
 
 Source code: https://github.com/cp1975-byte/linux-9009
 Free software under the GNU GPL, version 3 or later (see LICENSE). It comes with no warranty.

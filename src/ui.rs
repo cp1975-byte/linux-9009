@@ -52,6 +52,7 @@ pub struct View {
     pub sub_mode: bool,
     pub last_mode: bool,
     pub overlay: Overlay,
+    list_open: bool,
     list_kit: bool,
     list_sel: usize,
     rename: String,
@@ -81,6 +82,7 @@ impl Default for View {
             sub_mode: false,
             last_mode: false,
             overlay: Overlay::None,
+            list_open: false,
             list_kit: false,
             list_sel: 0,
             rename: String::new(),
@@ -1371,16 +1373,19 @@ fn draw_overlays(ctx: &egui::Context, e: &mut Engine, view: &mut View, info: &Dr
             .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
                 list_window(ui, e, view);
+                // like the other windows, a click outside closes it
                 let r = ui.min_rect();
-                let x = Rect::from_min_size(Pos2::new(r.max.x - 24.0, r.min.y + 4.0), Vec2::new(18.0, 14.0));
-                let resp = ui.interact(x, Id::new("mem_close"), Sense::click());
-                ui.painter().text(x.center(), Align2::CENTER_CENTER, "✕", FontId::proportional(12.0), if resp.hovered() { Color32::WHITE } else { Color32::from_rgb(40, 40, 30) });
-                if resp.clicked() {
+                let press = ui.input(|i| if i.pointer.primary_clicked() { i.pointer.interact_pos() } else { None });
+                if view.list_open && press.is_some_and(|p| !r.contains(p)) {
                     close = true;
                 }
+                view.list_open = true;
             });
-        if close {
+        if close || view.overlay != Overlay::List {
             view.overlay = Overlay::None;
+            view.list_open = false;
+            view.rename.clear();
+            view.bank_rename.clear();
         }
         return;
     }
@@ -1451,8 +1456,11 @@ fn panel_frame(ui: &Ui, cv: Cv, w: f32, h: f32, title: &str) -> bool {
     ui.painter().rect_filled(cv.r(0.0, h - 4.0, w, h), 0.0, Color32::from_rgb(30, 30, 30));
     round_grad(ui, cv.r(30.0, 14.0, w - 30.0, 40.0), 5.0 * cv.s, Color32::from_rgb(48, 64, 88), SLATE);
     bold(ui, cv, w / 2.0, 27.5, title, 18.0, ORANGE, Align2::CENTER_CENTER);
-    let x = cv.rc(w - 50.0, 27.0, 26.0, 18.0);
-    let r = ui.interact(x, Id::new(("close", title)), Sense::click());
+    close_button(ui, cv, cv.rc(w - 50.0, 27.0, 26.0, 18.0), title)
+}
+
+fn close_button(ui: &Ui, cv: Cv, x: Rect, id: &str) -> bool {
+    let r = ui.interact(x, Id::new(("close", id)), Sense::click()).on_hover_text("Close (Esc)");
     black_button(ui, cv, x, if r.hovered() { Some(Color32::from_rgb(200, 40, 40)) } else { None }, r.is_pointer_button_down_on());
     let c = x.center();
     let d = 4.5 * cv.s;
@@ -1980,7 +1988,7 @@ fn list_window(ui: &mut Ui, e: &mut Engine, view: &mut View) {
     let b = e.song.bank;
 
     // ---- PATTERN / KIT tabs ----
-    for (k, (x0, x1, lbl)) in [(267.0, 778.0, "PATTERN"), (783.0, 1294.0, "KIT")].iter().enumerate() {
+    for (k, (x0, x1, lbl)) in [(267.0, 778.0, "PATTERN"), (783.0, 1252.0, "KIT")].iter().enumerate() {
         let active = (k == 1) == view.list_kit;
         let r = cv.r(*x0, 16.0, *x1, 38.0);
         ui.painter().rect_filled(r, 0.0, if active { SLATE } else { Color32::from_rgb(200, 202, 197) });
@@ -1989,6 +1997,9 @@ fn list_window(ui: &mut Ui, e: &mut Engine, view: &mut View) {
             view.list_kit = k == 1;
             view.list_sel = if view.list_kit { e.song.kit_slot } else { e.song.pat_slot };
         }
+    }
+    if close_button(ui, cv, cv.r(1258.0, 13.0, 1298.0, 38.0), "memory") {
+        view.overlay = Overlay::None;
     }
     ui.painter().rect_stroke(cv.r(264.0, 40.0, 1298.0, 1042.0), 0.0, Stroke::new(2.0 * s, SLATE), StrokeKind::Middle);
     // ---- 4 × 32 memories ----
@@ -2088,19 +2099,22 @@ fn list_window(ui: &mut Ui, e: &mut Engine, view: &mut View) {
             e.song.take_pattern(p);
             e.song.pat_slot = i;
         }
+        // loaded: back to the panel
+        view.overlay = Overlay::None;
     }
     // ---- "i": shortcuts ----
     let info_r = cv.rc(134.0, 1010.0, 32.0, 32.0);
     ui.painter().circle_filled(info_r.center(), 14.0 * s, Color32::from_rgb(44, 60, 82));
     ui.painter().text(info_r.center(), Align2::CENTER_CENTER, "i", cv.f(20.0), Color32::WHITE);
     if ui.interact(info_r, Id::new("mem_info"), Sense::hover()).hovered() {
-        let hr = cv.r(18.0, 532.0, 438.0, 994.0);
+        let hr = cv.r(18.0, 502.0, 438.0, 994.0);
         ui.painter().rect_filled(hr, 6.0 * s, Color32::from_black_alpha(176));
         let lines = [
             "SHORTCUTS",
             "",
             "Click: select a memory",
             "Double-click / Enter: READ",
+            "Esc / ✕: back to the panel",
             "WRITE: save the edited",
             "  pattern or kit here",
             "RENAME: type, then Enter",
@@ -2113,7 +2127,7 @@ fn list_window(ui: &mut Ui, e: &mut Engine, view: &mut View) {
             if cfg!(windows) { "  LINUX-9009 Banks folder" } else { "  ~/LINUX-9009 Banks" },
         ];
         for (k, l) in lines.iter().enumerate() {
-            ui.painter().text(cv.p(34.0, 556.0 + k as f32 * 30.0), Align2::LEFT_CENTER, l, cv.f(20.0), Color32::from_rgb(176, 176, 176));
+            ui.painter().text(cv.p(34.0, 526.0 + k as f32 * 30.0), Align2::LEFT_CENTER, l, cv.f(20.0), Color32::from_rgb(176, 176, 176));
         }
     }
 }
